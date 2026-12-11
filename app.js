@@ -371,7 +371,8 @@ function exitFull(){W.classList.remove('full');if(document.fullscreenElement||do
 $('#fs').onclick=()=>{
   if(W.classList.contains('full')||document.fullscreenElement||document.webkitFullscreenElement)return exitFull();
   const rq=vb.requestFullscreen||vb.webkitRequestFullscreen;
-  if(rq&&!isIOS){try{const r=rq.call(vb);if(r&&r.catch)r.catch(()=>W.classList.add('full'))}catch(e){W.classList.add('full')}}else W.classList.add('full');
+  if(rq&&!/iPhone|iPod/.test(navigator.userAgent)){ // iPad và máy tính: toàn màn hình thật; iPhone: phóng to bằng CSS
+    try{const r=rq.call(vb);if(r&&r.catch)r.catch(()=>W.classList.add('full'))}catch(e){W.classList.add('full')}}else W.classList.add('full');
   try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 };
 let toastT=null;
