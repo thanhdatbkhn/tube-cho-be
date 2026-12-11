@@ -305,6 +305,7 @@ async function closeW(fromDy){
   saveProg();try{player.pauseVideo()}catch(e){}clearInterval(tick);hideCd();
   if(isMini())await anim([{transform:ty((fromDy||0)+'px'),opacity:Math.max(.2,1-(fromDy||0)/100)},{transform:ty('110%'),opacity:0}],200,'ease-in');
   W.classList.add('hide');W.classList.remove('mini','full');document.body.classList.remove('mini');unlockScroll();
+  if(pendingUpdate)setTimeout(applyUpdate,300);
 }
 addEventListener('popstate',()=>{
   if(skipPop){skipPop=false;return}
@@ -460,10 +461,25 @@ document.addEventListener('webkitfullscreenchange',()=>{if(!isFull())hideRow()})
 let toastT=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
 
+// ---- tự kiểm tra bản mới: khi mở app lên lại từ nền (iOS không tự tải lại trang) ----
+let lastVerCheck=0,pendingUpdate=false;
+async function checkUpdate(){
+  if(typeof APP_VERSION!=='string'||Date.now()-lastVerCheck<60e3)return;lastVerCheck=Date.now();
+  try{const t=await (await fetch('version.js?t='+Date.now(),{cache:'no-store'})).text(),m=t.match(/APP_VERSION='([\d.]+)'/);
+    if(m&&m[1]!==APP_VERSION){pendingUpdate=true;applyUpdate()}}catch(e){}
+}
+function applyUpdate(){ // chỉ tải lại khi bé không đang xem video và bố mẹ không đang mở cài đặt
+  if(!pendingUpdate)return;
+  const watching=isOpen()&&(!isMini()||playing()),busySheet=!$('#sheet').classList.contains('hide');
+  if(watching||busySheet){toast('Có bản cập nhật, sẽ áp dụng khi đóng video');return}
+  track('app_update',{from:APP_VERSION});location.reload();
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdate()});
 // khởi động khi mọi file script đã chạy xong
 document.addEventListener('DOMContentLoaded',async()=>{
   await cfgP;applyDefaults();
   render();
   track('app_open',{display_mode:isStandalone()?'standalone':'browser'});
+  setTimeout(checkUpdate,8000);
   startAuth();
 });

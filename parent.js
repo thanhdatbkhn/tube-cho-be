@@ -1,7 +1,8 @@
 // Tube Cho Bé — phần Bố mẹ: PIN, danh sách kênh, thêm kênh, tài khoản, góp ý.
 // ---- parent area ----
 const sheet=$('#sheet'),panel=$('#panel');
-const close=()=>{sheet.classList.add('hide');renderGrid()};
+const close0=()=>{sheet.classList.add('hide');renderGrid()};
+const close=()=>{close0();if(typeof pendingUpdate!=='undefined'&&pendingUpdate)setTimeout(applyUpdate,300)}; // đóng cài đặt xong thì áp dụng bản mới nếu có
 sheet.addEventListener('click',e=>{if(e.target===sheet)close()});
 $('#gear').onclick=()=>S.pinH?askPin():setPin();
 function pinBoxes(){return `<div class="pin">${[0,1,2,3].map(i=>`<input type="password" inputmode="numeric" maxlength="1" data-p="${i}">`).join('')}</div>`}
