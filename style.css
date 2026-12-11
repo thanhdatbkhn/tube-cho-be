@@ -110,3 +110,33 @@ body.hasbar main{padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 
 .cnt{text-align:right;font-size:12px;color:var(--mut);margin-top:4px}
 .fbdone{margin-top:20px;padding:18px;border-radius:14px;background:var(--chip)}.fbdone b{font-size:17px}
 #hidden{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none}
+
+/* tiến độ đã xem trên ảnh video */
+.pg{position:absolute;left:0;bottom:0;height:4px;background:var(--acc);display:block}
+/* chạm đúp tua */
+.skr{position:absolute;top:0;bottom:0;width:38%;z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;opacity:0;font-size:13px}
+.skr span{font-size:18px;letter-spacing:-4px}
+.skr.l{left:0;border-radius:0 50% 50% 0/0 50% 50% 0;background:rgba(255,255,255,.14)}.skr.r{right:0;border-radius:50% 0 0 50%/50% 0 0 50%;background:rgba(255,255,255,.14)}
+.skr.on{animation:skf .7s ease-out}
+@keyframes skf{0%{opacity:0}15%{opacity:1}70%{opacity:1}100%{opacity:0}}
+/* đếm ngược tự phát tiếp */
+.cd{position:absolute;inset:0;z-index:5;background:#000 center/cover no-repeat;display:grid;place-items:center;color:#fff}
+.cd::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.62)}
+.cdin{position:relative;text-align:center;padding:0 16px;max-width:420px}
+.cdin small{font-size:13px;opacity:.9}.cdt{font-weight:700;font-size:15px;margin:4px 0 10px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cdin .row{justify-content:center;margin:0}.cd .btn{min-height:36px}.cd .btn.ghost{background:rgba(255,255,255,.2);color:#fff}.cd .btn:not(.ghost){background:#fff;color:#000}
+/* mini player */
+.mbar{display:none}
+#watch{transition:transform .2s,opacity .2s}
+#watch.mini{top:auto;bottom:calc(var(--nav) + env(safe-area-inset-bottom));height:64px;overflow:hidden;display:flex;align-items:stretch;z-index:8;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+#watch.mini .pbox{position:relative;width:114px;flex:none;padding-top:0}
+#watch.mini .vbox{max-height:none}
+#watch.mini .ov,#watch.mini .info,#watch.mini .chrow,#watch.mini .uph,#watch.mini #up,#watch.mini .wpad,#watch.mini .cd,#watch.mini .skr{display:none}
+#watch.mini .mbar{display:flex;flex:1;align-items:center;gap:2px;padding-left:12px;cursor:pointer}
+.mtx{flex:1;overflow:hidden}.mtx b{display:block;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtx small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.mini main{padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 84px)}
+body.mini .ibar{bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 72px)}
+#watch.full{overflow:hidden}
+/* thông báo nhỏ */
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,-10px);z-index:30;background:rgba(20,20,20,.88);color:#fff;font-size:13px;padding:8px 14px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+.toast.on{opacity:1;transform:translate(-50%,0)}
