@@ -1,4 +1,4 @@
-// Bé Xem — phần Bố mẹ: PIN, danh sách kênh, thêm kênh, tài khoản, góp ý.
+// Tube Cho Bé — phần Bố mẹ: PIN, danh sách kênh, thêm kênh, tài khoản, góp ý.
 // ---- parent area ----
 const sheet=$('#sheet'),panel=$('#panel');
 const close=()=>{sheet.classList.add('hide');renderGrid()};
@@ -91,9 +91,9 @@ function fbTabHTML(){
   if(!G.tok())return '<p>Đăng nhập Google ở tab Tài khoản để gửi góp ý.</p>';
   if(sentToday())return `<div class="fbdone"><b>Cảm ơn bạn đã góp ý!</b><p>Mỗi máy gửi được 1 góp ý mỗi ngày. Bạn có thể gửi tiếp sau ${nextFbTime()}.</p></div>`;
   if(fbContact===null)fbContact=G.email()||'';
-  return `<p>Góp ý, báo lỗi hoặc đề xuất kênh hay cho Bé Xem. Mỗi máy gửi được 1 lần mỗi ngày.</p>
+  return `<p>Góp ý, báo lỗi hoặc đề xuất kênh hay cho Tube Cho Bé. Mỗi máy gửi được 1 lần mỗi ngày.</p>
   <div class="sortrow">${FB_TYPES.map(([k,l])=>`<button class="chip${fbType===k?' on':''}" data-ft="${k}">${l}</button>`).join('')}</div>
-  <label for="fbmsg">Nội dung</label><textarea id="fbmsg" rows="6" maxlength="1000" placeholder="${fbType==='kenh'?'Tên kênh hoặc link kênh, và lý do bạn thấy kênh hay cho bé':fbType==='loi'?'Lỗi xảy ra ở đâu, khi bạn làm gì, trên máy nào':'Bạn muốn Bé Xem có thêm gì hoặc thay đổi gì?'}">${esc(fbDraft)}</textarea>
+  <label for="fbmsg">Nội dung</label><textarea id="fbmsg" rows="6" maxlength="1000" placeholder="${fbType==='kenh'?'Tên kênh hoặc link kênh, và lý do bạn thấy kênh hay cho bé':fbType==='loi'?'Lỗi xảy ra ở đâu, khi bạn làm gì, trên máy nào':'Bạn muốn Tube Cho Bé có thêm gì hoặc thay đổi gì?'}">${esc(fbDraft)}</textarea>
   <div class="cnt"><span id="fbcnt">${fbDraft.length}</span>/1000</div>
   <label for="fbct">Email liên hệ (không bắt buộc)</label><input type="text" id="fbct" value="${esc(fbContact)}" placeholder="Để trống nếu không cần phản hồi" autocapitalize="off" autocorrect="off" inputmode="email">
   <div class="row"><button class="btn" id="fbsend">Gửi góp ý</button></div><div class="msg" id="fbm"></div>`;

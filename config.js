@@ -1,4 +1,4 @@
-// Cấu hình Bé Xem — chỉ cần sửa file này.
+// Cấu hình Tube Cho Bé — chỉ cần sửa file này.
 // ====================== CẤU HÌNH (chỉ sửa ở đây) ======================
 // YouTube Data API key: dùng cho "Tìm nâng cao", ảnh kênh, tiêu đề video. Để trống nếu không dùng.
 const YT_API_KEY='AIzaSyB2Y7QYlrN1WOXmM85AAEc6Ik6fpviQUgI';

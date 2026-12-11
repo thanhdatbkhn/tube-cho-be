@@ -1,4 +1,4 @@
-# Bé Xem (tube-cho-be)
+# Tube Cho Bé (tube-cho-be)
 
 Web app xem YouTube cho bé, chỉ phát video từ các kênh bố mẹ cho phép. Cài lên màn hình chính iPhone/Android như một app.
 Không cần build: sửa file nào là có hiệu lực ngay khi tải lên GitHub Pages.

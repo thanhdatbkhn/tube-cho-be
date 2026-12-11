@@ -17,29 +17,29 @@ const IC={
 const steps=a=>`<ol class="isteps">${a.map(s=>`<li>${s}</li>`).join('')}</ol>`;
 function guideHTML(){
   const link=location.href.split('#')[0];
-  if(isStandalone())return `<h2>Bé Xem đã được cài</h2><p>Bạn đang mở Bé Xem từ màn hình chính. Không cần làm gì thêm.</p>`;
+  if(isStandalone())return `<h2>Tube Cho Bé đã được cài</h2><p>Bạn đang mở Tube Cho Bé từ màn hình chính. Không cần làm gì thêm.</p>`;
   if(inApp)return `<h2>Mở bằng trình duyệt trước</h2><p>Bạn đang mở link trong <b>${esc(appName)}</b>. Ứng dụng này không cho cài lên màn hình chính, hãy mở bằng ${isIOS?'<b>Safari</b>':'<b>Chrome</b>'}.</p>`+
     steps([`Bấm nút ${isIOS?IC.dots:IC.kebab} ở góc ${isIOS?'dưới hoặc trên bên phải':'trên bên phải'} màn hình.`,
       `Chọn <b>${isIOS?'Mở bằng Safari / Mở trong trình duyệt':'Mở bằng trình duyệt'}</b>.`,
-      'Trong trình duyệt, bấm lại nút <b>Cài Bé Xem</b> để xem bước tiếp theo.'])+
+      'Trong trình duyệt, bấm lại nút <b>Cài Tube Cho Bé</b> để xem bước tiếp theo.'])+
     `<p>Không thấy lựa chọn đó? Sao chép link rồi dán vào ${isIOS?'Safari':'Chrome'}:</p><div class="row"><button class="btn" id="icopy">Sao chép link</button></div><p class="sub" style="word-break:break-all">${esc(link)}</p><div class="msg" id="icm"></div>`;
   if(isIOS){
     const s=iosBr==='Safari'?[
       `Bấm nút <b>Chia sẻ</b> ${IC.share} ở thanh dưới cùng. Nếu không thấy, bấm ${IC.dots} trước rồi chọn <b>Chia sẻ</b>.`,
       `Kéo xuống, chọn <b>Thêm vào MH chính</b> ${IC.add}.`,
       'Bấm <b>Thêm</b> ở góc trên bên phải.',
-      'Mở <b>Bé Xem</b> từ biểu tượng chiếc TV trên màn hình chính.'
+      'Mở <b>Tube Cho Bé</b> từ biểu tượng chiếc TV trên màn hình chính.'
     ]:[
       `Bấm nút <b>Chia sẻ</b> ${IC.share} trên thanh địa chỉ của ${esc(iosBr)}.`,
       `Chọn <b>Thêm vào MH chính</b> ${IC.add} (có thể phải bấm <b>Xem thêm</b>).`,
-      'Bấm <b>Thêm</b>, rồi mở Bé Xem từ màn hình chính.'
+      'Bấm <b>Thêm</b>, rồi mở Tube Cho Bé từ màn hình chính.'
     ];
     return `<h2>Cài lên màn hình chính ${/iPad/.test(ua)||navigator.maxTouchPoints>1&&!/iPhone/.test(ua)?'iPad':'iPhone'}</h2>`+steps(s)+
       (iosBr!=='Safari'?`<p class="sub">iOS cũ (trước 16.4) chỉ cài được bằng Safari. Nếu không thấy mục trên, hãy mở link bằng Safari.</p>`:'')+
       `<p class="sub">Trên iPhone, app ở màn hình chính có bộ nhớ riêng, tách khỏi Safari. Sau khi cài, vào <b>Bố mẹ → Tài khoản</b> đăng nhập Google để lấy lại PIN và danh sách kênh.</p>`;
   }
   if(isAndroid){
-    if(bip)return `<h2>Cài Bé Xem</h2><p>Bấm nút dưới đây rồi chọn <b>Cài đặt</b>.</p><div class="row"><button class="btn" id="inow">Cài đặt ngay</button></div>`;
+    if(bip)return `<h2>Cài Tube Cho Bé</h2><p>Bấm nút dưới đây rồi chọn <b>Cài đặt</b>.</p><div class="row"><button class="btn" id="inow">Cài đặt ngay</button></div>`;
     return `<h2>Cài lên màn hình chính</h2>`+steps(samsung?[
       'Bấm nút <b>☰</b> ở thanh dưới của Samsung Internet.',
       'Chọn <b>Thêm trang vào</b> → <b>Màn hình chờ</b> (Màn hình chính).',
@@ -47,11 +47,11 @@ function guideHTML(){
     ]:[
       `Bấm nút ${IC.kebab} ở góc trên bên phải Chrome.`,
       'Chọn <b>Cài đặt ứng dụng</b> hoặc <b>Thêm vào màn hình chính</b>.',
-      'Bấm <b>Cài đặt</b> / <b>Thêm</b>, rồi mở Bé Xem từ màn hình chính.'
+      'Bấm <b>Cài đặt</b> / <b>Thêm</b>, rồi mở Tube Cho Bé từ màn hình chính.'
     ]);
   }
-  if(bip)return `<h2>Cài Bé Xem lên máy tính</h2><div class="row"><button class="btn" id="inow">Cài đặt ngay</button></div>`;
-  return `<h2>Cài Bé Xem</h2>`+steps([
+  if(bip)return `<h2>Cài Tube Cho Bé lên máy tính</h2><div class="row"><button class="btn" id="inow">Cài đặt ngay</button></div>`;
+  return `<h2>Cài Tube Cho Bé</h2>`+steps([
     'Chrome / Edge: bấm biểu tượng cài đặt ở cuối thanh địa chỉ, hoặc menu ⋮ → <b>Truyền, lưu và chia sẻ</b> → <b>Cài đặt trang dưới dạng ứng dụng</b>.',
     'Safari trên Mac: menu <b>Tệp</b> → <b>Thêm vào Dock</b>.',
     'Trên điện thoại: mở link này bằng Safari (iPhone) hoặc Chrome (Android) để cài lên màn hình chính.'
@@ -71,7 +71,7 @@ function maybeBar(){
   if(isStandalone()||store.get('installed',0))return;
   const off=store.get('ibarOff',0);if(off&&Date.now()-off<3*86400e3)return; // tắt thì 3 ngày sau mới nhắc lại
   if(!(isIOS||isAndroid||bip))return;
-  $('#ibt').textContent=inApp?'Mở bằng trình duyệt để cài Bé Xem':'Cài Bé Xem lên màn hình chính';
+  $('#ibt').textContent=inApp?'Mở bằng trình duyệt để cài Tube Cho Bé':'Cài Tube Cho Bé lên màn hình chính';
   ibar.classList.remove('hide');document.body.classList.add('hasbar');
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;maybeBar()});

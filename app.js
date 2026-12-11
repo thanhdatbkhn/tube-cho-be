@@ -1,4 +1,4 @@
-// Bé Xem — phần chính: tiện ích, đăng nhập/đồng bộ, tải video YouTube, giao diện xem.
+// Tube Cho Bé — phần chính: tiện ích, đăng nhập/đồng bộ, tải video YouTube, giao diện xem.
 // Cấu hình (API key, Firebase) nằm ở config.js.
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
