@@ -319,9 +319,10 @@ async function openV(x){
   try{queue=await vidsOf(c)}catch(e){queue=[x]}
   const i=queue.findIndex(q=>q.id===x.id),nxt=i<0?queue:queue.slice(i+1).concat(queue.slice(0,i));
   const wasHidden=!isOpen();W.classList.remove('hide');expand(wasHidden?'open':'');
-  $('#wt').textContent=$('#ovt').textContent=x.t||'';$('#wm').textContent=x.d?ago(x.d):'';$('#mt').textContent=x.t||'';$('#mc').textContent=c.name||'';
+  $('#wt').textContent=$('#ovt').textContent=x.t||'';$('#ovc').textContent=c.name||'';$('#wm').textContent=x.d?ago(x.d):'';$('#mt').textContent=x.t||'';$('#mc').textContent=c.name||'';
   $('#wch').innerHTML=avatar(c,40)+`<span>${esc(c.name)}</span>`;
   upNext=nxt.filter(q=>q.id!==x.id).slice(0,30);hideRow();
+  if(upNext[0])$('#fsimg').src=thumb(upNext[0].id);else $('#fsimg').removeAttribute('src');
   $('#up').innerHTML=`<div class="feed">${upNext.map(card).join('')}</div>`;
   hideCd();showOv();await ytWait;
   const p=prog[x.id],start=p&&!p.done&&p.t>10?Math.max(0,p.t-3):0; // xem tiếp từ chỗ dừng
@@ -355,9 +356,9 @@ function upd(){if(!player||!player.getDuration)return;const d=player.getDuration
   if(!seeking)setPr(p);$('#tcur').textContent=fmt(t);$('#tdur').textContent=fmt(d);
   try{$('#prb').style.width=Math.min(100,(player.getVideoLoadedFraction()||0)*100)+'%'}catch(e){}
   if(Date.now()-lastSave>5000&&playing()){lastSave=Date.now();saveProg()}}
-function setCtl(on){$('#ov').classList.toggle('show',on);W.classList.toggle('ctl',on)}
+function setCtl(on){$('#ov').classList.toggle('show',on);W.classList.toggle('ctl',on);if(!on)$('#spm').classList.add('hide')}
 function showOv(stay){if(isMini())return;setCtl(true);clearTimeout(hideT);if(!stay)scheduleHide()}
-function scheduleHide(){clearTimeout(hideT);hideT=setTimeout(()=>{if(playing()&&!seeking)setCtl(false)},3000)}
+function scheduleHide(){clearTimeout(hideT);hideT=setTimeout(()=>{if(playing()&&!seeking&&$('#spm').classList.contains('hide'))setCtl(false)},3000)}
 let seeking=false;
 function setPr(p){p=Math.min(1,Math.max(0,p||0));$('#prp').style.width=(p*100)+'%';$('#prh').style.left=(p*100)+'%'}
 // kéo thanh tiến độ (giống app: nút đỏ to lên, hiện thời gian đang tua tới)
@@ -369,6 +370,11 @@ PR.addEventListener('pointerdown',e=>{if(!W.classList.contains('ctl')||!player)r
 PR.addEventListener('pointermove',e=>{if(seeking&&PR.classList.contains('drag'))prShow(prFrac(e))});
 function prEnd(e){if(!PR.classList.contains('drag'))return;const f=prFrac(e);PR.classList.remove('drag');const d=player.getDuration()||0;player.seekTo(f*d,true);seeking=false;scheduleHide()}
 PR.addEventListener('pointerup',prEnd);PR.addEventListener('pointercancel',prEnd);
+// menu tốc độ phát
+$('#spd').onclick=e=>{e.stopPropagation();$('#spm').classList.toggle('hide');clearTimeout(hideT)};
+$('#spm').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-r]');if(!b)return;
+  try{player.setPlaybackRate(+b.dataset.r)}catch(x){}
+  $('#spm').querySelectorAll('[data-r]').forEach(x=>x.classList.toggle('on',x===b));$('#spm').classList.add('hide');track('playback_speed',{rate:+b.dataset.r});scheduleHide()});
 const toggle=()=>{if(!player||!player.getPlayerState)return;const s=player.getPlayerState();if(s===1)player.pauseVideo();else{if(s===0)player.seekTo(0,true);player.playVideo()}};
 $('#pp').onclick=()=>{toggle();scheduleHide()};
 $('#mpp').onclick=e=>{e.stopPropagation();toggle()};

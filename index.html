@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <title>Tube Cho Bé</title>
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261211.56482">
+<link rel="stylesheet" href="style.css?v=20261211.57294">
 </head>
 <body>
 <div class="topbar">
@@ -38,7 +38,9 @@
   <div class="pbox"><div class="vbox" id="vbox">
     <div id="yt"></div><div class="shield" id="shield"></div>
     <div class="ov" id="ov">
-      <div class="otop"><button class="ib back" id="back" aria-label="Thu nhỏ"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="ovt" id="ovt"></div></div>
+      <div class="otop"><button class="ib back" id="back" aria-label="Thu nhỏ"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></button><div class="ovt"><b id="ovt"></b><small id="ovc"></small></div>
+        <button class="ib spd" id="spd" aria-label="Tốc độ phát"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+      <div class="spm hide" id="spm"><b>Tốc độ phát</b><button data-r="0.5">0.5x</button><button data-r="0.75">0.75x</button><button data-r="1" class="on">Bình thường</button><button data-r="1.25">1.25x</button><button data-r="1.5">1.5x</button></div>
       <div class="mid">
         <button id="prev" aria-label="Video trước"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M6 6h2.2v12H6zM9.6 12 18 6v12z"/></svg></button>
         <button id="pp" aria-label="Phát/Dừng"><svg width="34" height="34" viewBox="0 0 24 24" fill="#fff" id="ppi"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
@@ -48,7 +50,7 @@
         <button class="ib" id="fs" aria-label="Toàn màn hình"><svg class="fs-in" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg><svg class="fs-out" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></div>
     </div>
     <div class="pr" id="pr" aria-label="Thanh tiến độ"><div class="prt"><i class="prb" id="prb"></i><i class="prp" id="prp"></i></div><i class="prh" id="prh"></i><span class="prtip" id="prtip">0:00</span></div>
-    <button class="fsmore" id="fsbtn" aria-label="Video khác"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg><span>Video khác</span></button>
+    <button class="fsmore glass" id="fsbtn" aria-label="Video khác"><span>Video khác</span><img id="fsimg" alt=""></button>
     <div class="skr l" id="skl"><span>&#9664;&#9664;</span><b>10 giây</b></div>
     <div class="skr r" id="skr"><span>&#9654;&#9654;</span><b>10 giây</b></div>
     <div class="cd hide" id="cd"><div class="cdin"><small>Tiếp theo sau <b id="cdn">5</b> giây</small><div class="cdt" id="cdt"></div>
@@ -71,10 +73,10 @@
 
 <!-- Cấu hình dự phòng khi không có file channels.json (cùng định dạng) -->
 <script type="application/json" id="cfg">{"channels":[]}</script>
-<script src="version.js?v=20261211.56482"></script>
-<script src="config.js?v=20261211.56482"></script>
-<script src="app.js?v=20261211.56482"></script>
-<script src="parent.js?v=20261211.56482"></script>
-<script src="install.js?v=20261211.56482"></script>
+<script src="version.js?v=20261211.57294"></script>
+<script src="config.js?v=20261211.57294"></script>
+<script src="app.js?v=20261211.57294"></script>
+<script src="parent.js?v=20261211.57294"></script>
+<script src="install.js?v=20261211.57294"></script>
 </body>
 </html>
