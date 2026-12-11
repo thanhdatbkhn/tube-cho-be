@@ -1,3 +1,18 @@
 {
-  "channels": []
+  "channels": [
+    {
+      "id": "UCfXdCQfn2Wly74kX-vyPubw",
+      "name": "CoComelon JJ's Animal Time - Nursery Rhymes",
+      "group": "Bài hát tiếng Anh",
+      "img": "https://yt3.ggpht.com/pQiLCVEUVEeniXtOyXZNLtPFx5uPRDNFkFX4NdJn95tfgfH8ute0ggAwHlaa20P3wAIS-bncPw=s88-c-k-c0x00ffffff-no-rj",
+      "default": true
+    },
+    {
+      "id": "UCLsooMJoIpl_7ux2jvdPB-Q",
+      "name": "Super Simple Songs - Kids Songs",
+      "group": "Bài hát tiếng Anh",
+      "img": "https://yt3.ggpht.com/x7yHOvSWKX_olv_pgx1Ou4SsHI_eOg27sXy9jbNO15rHMG3y425LnmFIyoxDyvLA8Qi3k_0rWw=s88-c-k-c0x00ffffff-no-rj",
+      "default": true
+    }
+  ]
 }
