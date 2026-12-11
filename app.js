@@ -1,0 +1,291 @@
+// Bé Xem — phần chính: tiện ích, đăng nhập/đồng bộ, tải video YouTube, giao diện xem.
+// Cấu hình (API key, Firebase) nằm ở config.js.
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{const v=localStorage.getItem('bx_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('bx_'+k,JSON.stringify(v))}catch(e){}}};
+
+// Danh mục kênh: đọc từ file channels.json (cùng thư mục); nếu không có thì dùng khối <script id="cfg"> trong trang
+let CFG={channels:[]};
+const okId=id=>/^UC[\w-]{22}$/.test(id||'');
+const setCfg=j=>{if(!j||typeof j!=='object')return false;CFG={channels:(Array.isArray(j.channels)?j.channels:[]).filter(c=>c&&okId(c.id))
+  .map(c=>({id:c.id,name:String(c.name||c.id),img:String(c.img||''),group:String(c.group||''),desc:String(c.desc||''),default:!!c.default}))};return true};
+try{setCfg(JSON.parse(document.getElementById('cfg').textContent))}catch(e){}
+const cfgP=fetch('channels.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(setCfg).catch(()=>false);
+const KEY=()=>YT_API_KEY;
+function applyDefaults(){ // kênh mặc định: thêm 1 lần; nếu bố mẹ đã xoá thì không tự thêm lại
+  const seen=new Set(store.get('seenDef',[]));let add=false;
+  for(const c of CFG.channels)if(c.default&&!seen.has(c.id)){seen.add(c.id);if(!S.channels.some(x=>x.id===c.id)){S.channels.push({id:c.id,name:c.name,img:c.img});add=true}}
+  store.set('seenDef',[...seen]);if(add){if(S.updated)S.updated=Date.now();writeLocal()}
+}
+// ===========================================================================
+const sha=async s=>{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('bexem:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')};
+let S={pinH:store.get('pinH',null),channels:store.get('channels',[]),extra:store.get('extra',[]),updated:store.get('updated',0)};
+let cache=store.get('cache',{});
+let cur=S.channels[0]?.id||null, list=[], idx=0, player=null, ytReady=false, tick=null;
+const writeLocal=()=>{store.set('pinH',S.pinH);store.set('channels',S.channels);store.set('extra',S.extra);store.set('updated',S.updated)};
+const save=()=>{S.updated=Date.now();writeLocal();push()};
+const checkPin=async v=>S.pinH===await sha(v);
+// chuyển PIN cũ (bản trước lưu dạng số) sang dạng mã hoá
+(async()=>{const old=store.get('pin',null);if(old&&!S.pinH){S.pinH=await sha(old);writeLocal()}try{localStorage.removeItem('bx_pin')}catch(e){}})();
+
+// ---- Đăng nhập Google qua Firebase Auth, dữ liệu mỗi người lưu ở Firestore: users/{uid} ----
+const FBV='13.3.0',onFbHost=/\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+const fbOn=()=>!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.projectId);
+let fb=null,fbUser=null,unsub=null,syncMsg='',authReady=false;
+async function fbInit(){
+  if(fb||!fbOn())return fb;
+  let A,Au,F;
+  try{const base=`https://www.gstatic.com/firebasejs/${FBV}/`; // nguồn chính của Google
+    [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);}
+  catch(e){const base=`https://cdn.jsdelivr.net/npm/firebase@${FBV}/`; // nguồn dự phòng
+    [A,Au,F]=await Promise.all([import(base+'app/+esm'),import(base+'auth/+esm'),import(base+'firestore/+esm')]);}
+  const cfg={...FIREBASE_CONFIG};if(onFbHost)cfg.authDomain=location.hostname; // chạy trên Firebase Hosting: đăng nhập kiểu chuyển trang ổn định hơn
+  const app=A.initializeApp(cfg);
+  fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};fb.auth.languageCode='vi';
+  return fb;
+}
+const G={
+  cid:()=>fbOn(),
+  tok:()=>!!fbUser,
+  email:()=>fbUser?.email||'',
+  async login(){
+    await fbInit();const p=new fb.Au.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+    store.set('pendingLogin',1);
+    if(onFbHost)return fb.Au.signInWithRedirect(fb.auth,p);
+    try{await fb.Au.signInWithPopup(fb.auth,p)}
+    catch(e){
+      if(['auth/popup-blocked','auth/operation-not-supported-in-this-environment','auth/web-storage-unsupported'].includes(e.code))return fb.Au.signInWithRedirect(fb.auth,p);
+      store.set('pendingLogin',0);
+      if(e.code==='auth/popup-closed-by-user'||e.code==='auth/cancelled-popup-request')return;
+      throw e;
+    }
+  },
+  async logout(){if(unsub){unsub();unsub=null}if(fb)await fb.Au.signOut(fb.auth)}
+};
+const pack=()=>({v:3,pinH:S.pinH||null,channels:S.channels,extra:S.extra,updated:S.updated||Date.now()});
+const ref=()=>fb.F.doc(fb.db,'users',fbUser.uid);
+function applyRemote(r){
+  S.pinH=r.pinH||S.pinH;if(Array.isArray(r.channels))S.channels=r.channels;if(Array.isArray(r.extra))S.extra=r.extra;
+  S.updated=r.updated||Date.now();writeLocal();
+}
+async function push(){if(!fbUser)return;
+  try{await fb.F.setDoc(ref(),{...pack(),email:fbUser.email||''});syncMsg='Đã đồng bộ lúc '+new Date().toLocaleTimeString('vi-VN')}
+  catch(e){syncMsg='Chưa đồng bộ: '+(e.code||e.message)}}
+async function sync(){ // đổi tài khoản thì lấy dữ liệu của tài khoản đó; cùng tài khoản thì bản mới hơn thắng
+  if(!fbUser)return false;
+  try{
+    const s=await fb.F.getDoc(ref()),r=s.exists()?s.data():null,same=store.get('uid','')===fbUser.uid;
+    if(r&&(!same||(r.updated||0)>=(S.updated||0)||!S.channels.length)){applyRemote(r);syncMsg='Đã tải cài đặt từ tài khoản'}
+    else{await push();syncMsg='Đã lưu cài đặt lên tài khoản'}
+    store.set('uid',fbUser.uid);
+    if(!unsub)unsub=fb.F.onSnapshot(ref(),d=>{ // cập nhật ngay khi máy khác thay đổi
+      if(d.metadata.hasPendingWrites||!d.exists())return;const x=d.data();
+      if((x.updated||0)>(S.updated||0)){applyRemote(x);if($('#sheet').classList.contains('hide'))render()}
+    });
+    return true;
+  }catch(e){syncMsg='Lỗi đồng bộ: '+(e.code||e.message);return false}
+}
+// góp ý: mã máy ngẫu nhiên + ngày (theo UTC, khớp với Rules)
+const devId=()=>{let d=store.get('dev','');if(!/^[a-z0-9]{20}$/.test(d)){d=Array.from(crypto.getRandomValues(new Uint8Array(20)),x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('');store.set('dev',d)}return d};
+const fbDay=()=>Math.floor(Date.now()/86400000);
+const sentToday=force=>force||store.get('fbDay',-1)===fbDay();
+const nextFbTime=()=>{const t=new Date((fbDay()+1)*86400000);return t.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(t.getDate()!==new Date().getDate()?' ngày mai':' hôm nay')};
+async function sendFeedback({type,msg,contact}){
+  await fbInit();if(!fb)throw new Error('Chưa cấu hình Firebase');if(!fbUser)throw new Error('Cần đăng nhập để gửi góp ý');
+  const dev=devId(),day=fbDay(),data={dev,day,type,msg:msg.slice(0,1000),contact:contact.slice(0,200),ua:navigator.userAgent.slice(0,300),at:fb.F.serverTimestamp()};
+  data.uid=fbUser.uid;data.email=fbUser.email||'';
+  await fb.F.setDoc(fb.F.doc(fb.db,'feedback',dev+'_'+day),data);
+  store.set('fbDay',day);
+}
+async function startAuth(){
+  if(!fbOn())return;
+  try{
+    await fbInit();
+    if(onFbHost)await fb.Au.getRedirectResult(fb.auth).catch(e=>{syncMsg='Đăng nhập lỗi: '+(e.code||e.message)});
+    fb.Au.onAuthStateChanged(fb.auth,async u=>{
+      fbUser=u;authReady=true;
+      if(!u){if(unsub){unsub();unsub=null}refreshMini();return}
+      await sync();render();
+      if(store.get('pendingLogin',0)){store.set('pendingLogin',0);S.pinH?askPin():setPin()} // vừa đăng nhập: mở phần bố mẹ (vẫn cần PIN)
+      else if(!$('#sheet').classList.contains('hide')&&$('#acct'))refreshMini();
+      else if(!$('#sheet').classList.contains('hide')&&typeof ptab!=='undefined'&&ptab==='acc')settings();
+    });
+  }catch(e){authReady=true;refreshMini();syncMsg='Không tải được Firebase (kiểm tra mạng, trình chặn quảng cáo, hoặc phải mở app bằng link github.io): '+e.message}
+}
+
+const thumb=id=>`https://i.ytimg.com/vi/${encodeURIComponent(id)}/hqdefault.jpg`;
+const fmt=t=>{t=Math.max(0,Math.floor(t||0));const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const ago=d=>{if(!d)return '';const s=(Date.now()-new Date(d))/1e3;for(const [n,l] of [[31536000,'năm'],[2592000,'tháng'],[604800,'tuần'],[86400,'ngày'],[3600,'giờ'],[60,'phút']])if(s>=n)return Math.floor(s/n)+' '+l+' trước';return 'Vừa xong'};
+const chOf=id=>S.channels.find(c=>c.id===id)||{id,name:''};
+const avatar=(c,sz)=>{if(c.img)return `<img class="av" src="${esc(c.img)}" width="${sz}" height="${sz}" alt="">`;
+  let h=0;for(const ch of c.id||'')h=(h*31+ch.charCodeAt(0))%360;
+  return `<i class="av" style="width:${sz}px;height:${sz}px;background:hsl(${h} 55% 50%);font-size:${sz*.45}px;font-style:normal">${esc((c.name||'?').trim()[0]||'?')}</i>`};
+
+const tagS=document.createElement('script');tagS.src='https://www.youtube.com/iframe_api';document.body.appendChild(tagS);
+const ytWait=new Promise(r=>{window.onYouTubeIframeAPIReady=()=>{ytReady=true;r()}});
+// ---- channel parsing ----
+function parseInput(v){
+  v=v.trim();
+  let m=v.match(/(UC[\w-]{22})/); if(m) return {id:m[1]};
+  m=v.match(/@([\w.\-]+)/); if(m) return {handle:m[1]};
+  return null;
+}
+async function api(path){
+  const r=await fetch('https://www.googleapis.com/youtube/v3/'+path+'&key='+encodeURIComponent(KEY()));
+  const j=await r.json();
+  if(j.error){const e=new Error(String(j.error.message||'Lỗi YouTube API').replace(/<[^>]*>/g,''));e.status=j.error.code;e.reason=j.error.errors?.[0]?.reason||'';throw e}
+  return j;
+}
+// Video mới nhất của 1 kênh. Kênh tự động (vd "… - Topic") không có danh sách tải lên → tìm video theo kênh thay thế.
+const notFound=e=>e.status===404||/notFound/i.test(e.reason||'');
+const okVid=t=>t&&t!=='Private video'&&t!=='Deleted video';
+async function channelVideos(cid,max,pages){
+  const v=[];let tok='';
+  try{
+    for(let p=0;p<(pages||1);p++){
+      const j=await api(`playlistItems?part=snippet&maxResults=${max}&playlistId=UU${cid.slice(2)}${tok?'&pageToken='+tok:''}`);
+      for(const it of j.items||[]){const id=it.snippet?.resourceId?.videoId;if(id&&okVid(it.snippet.title))v.push({id,t:it.snippet.title,d:it.snippet.publishedAt||''})}
+      if(!j.nextPageToken)break;tok=j.nextPageToken;
+    }
+    if(v.length)return v;
+  }catch(e){if(!notFound(e))throw e}
+  const j=await api(`search?part=snippet&type=video&order=date&safeSearch=strict&maxResults=${Math.min(max,50)}&channelId=${cid}`);
+  return (j.items||[]).map(it=>({id:it.id?.videoId,t:it.snippet?.title||'',d:it.snippet?.publishedAt||''})).filter(x=>x.id);
+}
+async function resolveChannel(inp,name){
+  if(KEY()){
+    const q=inp.id?'id='+inp.id:'forHandle=@'+encodeURIComponent(inp.handle);
+    const j=await api('channels?part=snippet&'+q);
+    const it=j.items&&j.items[0]; if(!it) throw new Error('Không tìm thấy kênh');
+    return {id:it.id,name:name||it.snippet.title,img:it.snippet.thumbnails?.default?.url||''};
+  }
+  if(!inp.id) throw new Error('Không có API key nên cần ID kênh dạng UC… (hoặc link /channel/UC…)');
+  return {id:inp.id,name:name||'Kênh '+(S.channels.length+1),img:''};
+}
+
+// ---- load videos of a channel ----
+async function loadVideos(ch,force){
+  const c=cache[ch.id];
+  if(!force&&c&&Date.now()-c.t<3600e3) return c.v;
+  const pl='UU'+ch.id.slice(2);
+  let v=[];
+  if(KEY()){
+    v=await channelVideos(ch.id,50,2);
+  } else {
+    await ytWait;
+    v=await new Promise(res=>{
+      const d=document.createElement('div');$('#hidden').appendChild(d);
+      let done=false,tries=0;
+      const fin=ids=>{if(done)return;done=true;try{p.destroy()}catch(e){}res((ids||[]).map(id=>({id,t:''})))};
+      const p=new YT.Player(d,{width:200,height:120,playerVars:{listType:'playlist',list:pl,autoplay:0},
+        events:{onReady:()=>{const iv=setInterval(()=>{const ids=p.getPlaylist&&p.getPlaylist();if((ids&&ids.length)||++tries>25){clearInterval(iv);fin(ids)}},200)},onError:()=>fin([])}});
+      setTimeout(()=>fin([]),9000);
+    });
+    fillTitles(ch.id,v);
+  }
+  cache[ch.id]={t:Date.now(),v};store.set('cache',cache);
+  return v;
+}
+async function fillTitles(cid,v){
+  for(const x of v.slice(0,40)){
+    if(x.t) continue;
+    try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+x.id));
+      const j=await r.json();x.t=j.title||'';
+      document.querySelectorAll(`[data-v="${x.id}"] .vt`).forEach(el=>el.textContent=x.t);
+    }catch(e){return}
+  }
+  store.set('cache',cache);
+}
+
+
+// ---- giao diện kiểu YouTube ----
+let tab='home',filter='all',feed=[],queue=[],nowV=null,hideT=null;
+async function vidsOf(c,force){const v=await loadVideos(c,force);v.forEach(x=>x.c=c.id);return v}
+async function buildFeed(force){
+  if(filter==='all'){
+    const arrs=[];for(const c of S.channels){try{arrs.push(await vidsOf(c,force))}catch(e){arrs.push([])}}
+    const all=arrs.flat();
+    if(all.length&&all.every(x=>x.d))feed=all.sort((a,b)=>b.d.localeCompare(a.d));
+    else{feed=[];for(let i=0;arrs.some(a=>i<a.length);i++)for(const a of arrs)if(a[i])feed.push(a[i])}
+  } else feed=await vidsOf(chOf(filter),force);
+}
+const card=x=>{const c=chOf(x.c);return `<button class="card" data-v="${esc(x.id)}"><div class="th"><img loading="lazy" src="${thumb(x.id)}" alt=""></div>
+  <div class="meta">${avatar(c,36)}<div><div class="vt">${esc(x.t)}</div><div class="sub">${esc(c.name)}${x.d?' · '+ago(x.d):''}</div></div></div></button>`};
+const skel=()=>`<div class="feed">${'<div class="card sk"><div class="th"></div><div class="meta"><i class="av" style="width:36px;height:36px;background:var(--chip)"></i><div style="flex:1"><div class="vt"></div></div></div></div>'.repeat(4)}</div>`;
+function renderChips(){
+  const ch=$('#chips');ch.classList.toggle('hide',tab!=='home'||!S.channels.length);
+  ch.innerHTML=`<button class="chip ${filter==='all'?'on':''}" data-c="all">Tất cả</button>`+S.channels.map(c=>`<button class="chip ${c.id===filter?'on':''}" data-c="${esc(c.id)}">${esc(c.name)}</button>`).join('');
+}
+function renderGrid(force){return render(force)}
+async function render(force){
+  if(filter!=='all'&&!S.channels.some(c=>c.id===filter))filter='all';
+  renderChips();$('#tHome').classList.toggle('on',tab==='home');$('#tCh').classList.toggle('on',tab==='ch');
+  const m=$('#main');
+  if(!S.channels.length){m.innerHTML='<div class="empty">Chưa có kênh nào.<br>Bố mẹ bấm <b>Bố mẹ</b> ở dưới để thêm kênh được phép xem.</div>';return}
+  if(tab==='ch'){m.innerHTML=`<ul class="chl">${S.channels.map(c=>`<li><button data-open="${esc(c.id)}">${avatar(c,48)}${esc(c.name)}</button></li>`).join('')}</ul>`;return}
+  m.innerHTML=skel();
+  try{await buildFeed(force)}catch(e){m.innerHTML=`<div class="empty">Không tải được video.<br>${esc(e.message)}</div>`;return}
+  if(tab!=='home')return;
+  const c=filter==='all'?null:chOf(filter);
+  m.innerHTML=(c?`<div class="chhead">${avatar(c,64)}<div><b>${esc(c.name)}</b><span class="sub">${feed.length} video</span></div></div>`:'')+
+    (feed.length?`<div class="feed">${feed.map(card).join('')}</div>`:'<div class="empty">Chưa có video (hoặc ID kênh sai).</div>');
+}
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.c;scrollTo(0,0);render()});
+$('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){filter=o.dataset.open;tab='home';scrollTo(0,0);render();return}
+  const b=e.target.closest('.card[data-v]');if(b)openV(feed.find(x=>x.id===b.dataset.v))});
+$('#tHome').onclick=()=>{if(tab==='home'){filter='all';scrollTo({top:0,behavior:'smooth'})}tab='home';render()};
+$('#tCh').onclick=()=>{tab='ch';render()};
+$('#reload').onclick=()=>render(true);
+
+// ---- trang xem ----
+async function openV(x){
+  if(!x)return;nowV=x;const c=chOf(x.c);
+  try{queue=await vidsOf(c)}catch(e){queue=[x]}
+  const i=queue.findIndex(q=>q.id===x.id),nxt=i<0?queue:queue.slice(i+1).concat(queue.slice(0,i));
+  $('#watch').classList.remove('hide');$('#watch').scrollTop=0;document.body.style.overflow='hidden';
+  $('#wt').textContent=x.t||'';$('#wm').textContent=x.d?ago(x.d):'';
+  $('#wch').innerHTML=avatar(c,40)+`<span>${esc(c.name)}</span>`;
+  $('#up').innerHTML=`<div class="feed">${nxt.filter(q=>q.id!==x.id).slice(0,30).map(card).join('')}</div>`;
+  showOv();await ytWait;
+  if(!player){player=new YT.Player('yt',{videoId:x.id,host:'https://www.youtube-nocookie.com',
+    playerVars:{controls:0,rel:0,playsinline:1,modestbranding:1,disablekb:1,fs:0,iv_load_policy:3,autoplay:1,cc_load_policy:0},
+    events:{onStateChange:onState,onError:()=>step(1)}})}
+  else player.loadVideoById(x.id);
+  clearInterval(tick);tick=setInterval(upd,500);showOv();
+}
+function step(d){const i=queue.findIndex(q=>q.id===nowV?.id);if(queue.length)openV(queue[(i+d+queue.length)%queue.length])}
+const playing=()=>player&&player.getPlayerState&&player.getPlayerState()===1;
+function onState(e){
+  const st=e.data;
+  $('#ppi').innerHTML=st===1?'<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>':'<path d="M7 4.5v15L19.5 12z"/>';
+  if(st===1){const d=player.getVideoData&&player.getVideoData();if(d&&d.title&&!nowV.t){nowV.t=d.title;$('#wt').textContent=d.title}scheduleHide()}
+  if(st===2)showOv(true);
+  if(st===0)step(1);
+}
+function upd(){if(!player||!player.getDuration)return;const d=player.getDuration()||0,t=player.getCurrentTime()||0,p=d?t/d:0;
+  if(!seeking)$('#seek').value=Math.round(p*1000);$('#bar').style.width=(p*100)+'%';$('#time').textContent=fmt(t)+' / '+fmt(d)}
+function showOv(stay){$('#ov').classList.add('show');clearTimeout(hideT);if(!stay)scheduleHide()}
+function scheduleHide(){clearTimeout(hideT);hideT=setTimeout(()=>{if(playing()&&!seeking)$('#ov').classList.remove('show')},3000)}
+let seeking=false;
+$('#seek').addEventListener('input',()=>{seeking=true;clearTimeout(hideT)});
+$('#seek').addEventListener('change',()=>{const d=player.getDuration()||0;player.seekTo($('#seek').value/1000*d,true);seeking=false;scheduleHide()});
+$('#shield').onclick=()=>showOv();
+$('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.classList.contains('mid'))$('#ov').classList.remove('show')});
+$('#pp').onclick=()=>{if(!player)return;playing()?player.pauseVideo():player.playVideo();scheduleHide()};
+$('#next').onclick=()=>step(1);$('#prev').onclick=()=>{player&&player.getCurrentTime&&player.getCurrentTime()>5?player.seekTo(0,true):step(-1)};
+$('#up').addEventListener('click',e=>{const b=e.target.closest('.card[data-v]');if(b)openV(queue.find(q=>q.id===b.dataset.v))});
+const vb=$('#vbox');
+$('#fs').onclick=()=>{const w=$('#watch');
+  if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document);return}
+  if(w.classList.contains('full')){w.classList.remove('full');return}
+  const rq=vb.requestFullscreen||vb.webkitRequestFullscreen;
+  if(rq){try{const r=rq.call(vb);if(r&&r.catch)r.catch(()=>w.classList.add('full'))}catch(e){w.classList.add('full')}}else w.classList.add('full')};
+$('#back').onclick=()=>{const w=$('#watch');if(w.classList.contains('full')){w.classList.remove('full');return}
+  try{player.pauseVideo()}catch(e){}clearInterval(tick);w.classList.add('hide');document.body.style.overflow=''};
+
+// khởi động khi mọi file script đã chạy xong
+document.addEventListener('DOMContentLoaded',async()=>{
+  await cfgP;applyDefaults();
+  render();
+  startAuth();
+});

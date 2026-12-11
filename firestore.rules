@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Mỗi người chỉ đọc/ghi được dữ liệu của chính mình: users/{uid}
+    match /users/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // Góp ý: chỉ người đã đăng nhập mới gửi được, chỉ được tạo mới, không đọc/sửa/xoá từ app.
+    // Mã tài liệu = <mã máy>_<số ngày>, nên mỗi máy chỉ tạo được 1 góp ý mỗi ngày.
+    match /feedback/{id} {
+      allow create: if
+        request.resource.data.keys().hasOnly(['dev','day','type','msg','contact','ua','at','uid','email'])
+        && request.resource.data.dev is string && request.resource.data.dev.matches('^[a-z0-9]{20}$')
+        && request.resource.data.day == int(request.time.toMillis() / 86400000)
+        && id == request.resource.data.dev + '_' + string(request.resource.data.day)
+        && request.resource.data.type in ['gopy','loi','kenh']
+        && request.resource.data.msg is string
+        && request.resource.data.msg.size() >= 5 && request.resource.data.msg.size() <= 1000
+        && request.resource.data.contact is string && request.resource.data.contact.size() <= 200
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 300
+        && request.resource.data.at == request.time
+        && request.auth != null
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email is string && request.resource.data.email.size() <= 200;
+      allow read, update, delete: if false;
+    }
+  }
+}
