@@ -170,7 +170,7 @@ async function loadVideos(ch,force){
   const pl='UU'+ch.id.slice(2);
   let v=[];
   if(KEY()){
-    v=await channelVideos(ch.id,50,2);
+    v=await channelVideos(ch.id,50,4); // tối đa 200 video/kênh để trộn được đa dạng
   } else {
     await ytWait;
     v=await new Promise(res=>{
@@ -201,13 +201,19 @@ async function fillTitles(cid,v){
 // ---- giao diện kiểu YouTube ----
 let tab='home',filter='all',feed=[],queue=[],nowV=null,hideT=null;
 async function vidsOf(c,force){const v=await loadVideos(c,force);v.forEach(x=>x.c=c.id);return v}
+// trộn ngẫu nhiên có "hạt giống": danh sách giữ nguyên khi cuộn/quay lại, chỉ đổi khi bấm Trộn hoặc mở lại app
+let shSeed=(Math.random()*2**32)>>>0;
+function shuffled(arr,seed){
+  let s=seed>>>0;const rnd=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296};
+  const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}
+  for(let i=1;i<a.length;i++)if(a[i].c===a[i-1].c){const k=a.findIndex((x,j)=>j>i&&x.c!==a[i-1].c);if(k>0)[a[i],a[k]]=[a[k],a[i]]} // tránh 2 video liền nhau cùng kênh
+  return a;
+}
 async function buildFeed(force){
   if(filter==='all'){
     const arrs=[];for(const c of S.channels){try{arrs.push(await vidsOf(c,force))}catch(e){arrs.push([])}}
-    const all=arrs.flat();
-    if(all.length&&all.every(x=>x.d))feed=all.sort((a,b)=>b.d.localeCompare(a.d));
-    else{feed=[];for(let i=0;arrs.some(a=>i<a.length);i++)for(const a of arrs)if(a[i])feed.push(a[i])}
-  } else feed=await vidsOf(chOf(filter),force);
+    feed=shuffled(arrs.flat(),shSeed);
+  } else feed=await vidsOf(chOf(filter),force); // trong 1 kênh: mới nhất trước
 }
 const card=x=>{const c=chOf(x.c);return `<button class="card" data-v="${esc(x.id)}"><div class="th"><img loading="lazy" src="${thumb(x.id)}" alt=""></div>
   <div class="meta">${avatar(c,36)}<div><div class="vt">${esc(x.t)}</div><div class="sub">${esc(c.name)}${x.d?' · '+ago(x.d):''}</div></div></div></button>`};
@@ -235,7 +241,8 @@ $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');
   const b=e.target.closest('.card[data-v]');if(b)openV(feed.find(x=>x.id===b.dataset.v))});
 $('#tHome').onclick=()=>{if(tab==='home'){filter='all';scrollTo({top:0,behavior:'smooth'})}tab='home';render()};
 $('#tCh').onclick=()=>{tab='ch';render()};
-$('#reload').onclick=()=>render(true);
+$('#reload').onclick=()=>{shSeed=(Math.random()*2**32)>>>0;render(true)};
+$('#shuf').onclick=()=>{shSeed=(Math.random()*2**32)>>>0;if(filter!=='all'){filter='all'}tab='home';scrollTo(0,0);render()};
 
 // ---- trang xem ----
 async function openV(x){
