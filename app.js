@@ -259,6 +259,7 @@ $('#tCh').onclick=()=>{tab='ch';render()};
 $('#reload').onclick=()=>{shSeed=(Math.random()*2**32)>>>0;render(true)};
 $('#shuf').onclick=()=>{track('shuffle');shSeed=(Math.random()*2**32)>>>0;if(filter!=='all'){filter='all'}tab='home';scrollTo(0,0);render()};
 
+let upNext=[];
 // ---- trang xem (giống app YouTube): mini player, chạm đúp tua, tự phát tiếp, xem tiếp, vuốt, xoay ----
 const W=$('#watch'),vb=$('#vbox');
 // nhớ vị trí đang xem: prog[id]={t,d,at,done}
@@ -317,7 +318,8 @@ async function openV(x){
   const wasHidden=!isOpen();W.classList.remove('hide');expand(wasHidden?'open':'');
   $('#wt').textContent=x.t||'';$('#wm').textContent=x.d?ago(x.d):'';$('#mt').textContent=x.t||'';$('#mc').textContent=c.name||'';
   $('#wch').innerHTML=avatar(c,40)+`<span>${esc(c.name)}</span>`;
-  $('#up').innerHTML=`<div class="feed">${nxt.filter(q=>q.id!==x.id).slice(0,30).map(card).join('')}</div>`;
+  upNext=nxt.filter(q=>q.id!==x.id).slice(0,30);hideRow();
+  $('#up').innerHTML=`<div class="feed">${upNext.map(card).join('')}</div>`;
   hideCd();showOv();await ytWait;
   const p=prog[x.id],start=p&&!p.done&&p.t>10?Math.max(0,p.t-3):0; // xem tiếp từ chỗ dừng
   if(!player){player=new YT.Player('yt',{videoId:x.id,host:'https://www.youtube-nocookie.com',
@@ -340,7 +342,7 @@ function onState(e){
 }
 // đếm ngược tự phát video tiếp
 let cdT=null;
-function startCd(){const n=nextV();if(!n)return showOv(true);let k=5;
+function startCd(){const n=nextV();if(!n)return showOv(true);let k=5;if(isFull())setTimeout(showRow,50);
   $('#cd').style.backgroundImage=`url("${thumb(n.id)}")`;$('#cdt').textContent=n.t||'Video tiếp theo';$('#cdn').textContent=k;$('#cd').classList.remove('hide');$('#ov').classList.remove('show');
   clearInterval(cdT);cdT=setInterval(()=>{k--;$('#cdn').textContent=k;if(k<=0){hideCd();step(1)}},1000)}
 function hideCd(){clearInterval(cdT);cdT=null;$('#cd').classList.add('hide')}
@@ -367,6 +369,7 @@ $('#mbar').onclick=()=>expand();
 let tapT=null,lastTap=0,lastSide=0,seekUntil=0,seekSide=0,seekSum=0,skHide=null;
 function onTap(e){
   if(isMini())return expand();
+  if(rowOn()){hideRow();return}
   const r=vb.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,side=x<.35?-1:x>.65?1:0,now=Date.now();
   if(side&&((now-lastTap<320&&side===lastSide)||(now<seekUntil&&side===seekSide))){clearTimeout(tapT);tapT=null;lastTap=now;seekBy(side);return}
   lastTap=now;lastSide=side;clearTimeout(tapT);
@@ -388,8 +391,8 @@ $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.classList.
 // Bám theo ngón tay từng khung hình (requestAnimationFrame) và chặn cuộn trang khi đang kéo.
 let drag=null,raf=0;
 function tStart(e){
-  if(busy||W.classList.contains('full')||e.touches.length>1)return;
-  if(e.target.closest('input')||(!isMini()&&e.target.closest('button')))return;
+  if(busy||e.touches.length>1)return;
+  if(e.target.closest('input,.fsl')||(!isMini()&&e.target.closest('button')))return;
   const t=e.touches[0];drag={x:t.clientX,y:t.clientY,dy:0,on:false,t:performance.now()};
 }
 function paint(){raf=0;if(!drag||!drag.on)return;const d=drag.dy,mini=isMini();
@@ -397,6 +400,10 @@ function paint(){raf=0;if(!drag||!drag.on)return;const d=drag.dy,mini=isMini();
   W.style.opacity=mini?String(Math.max(.2,1-Math.max(0,d)/100)):String(Math.max(.4,1-d/(innerHeight*1.1)));}
 function tMove(e){
   if(!drag)return;const t=e.touches[0],dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+  if(isFull()){ // toàn màn hình: chỉ nhận vuốt dọc, không kéo cả khung
+    if(Math.abs(dy)>Math.abs(dx)&&Math.abs(dy)>6){if(e.cancelable)e.preventDefault();drag.on=true;drag.dy=dy;clearTimeout(tapT);tapT=null}
+    return;
+  }
   if(!drag.on){
     if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
     if(Math.abs(dx)>Math.abs(dy)||(dy<0&&!isMini())){drag=null;return} // kéo ngang hoặc kéo lên ở video lớn: bỏ qua
@@ -409,6 +416,11 @@ function tMove(e){
 function tEnd(){
   if(!drag)return;const d=drag;drag=null;if(raf){cancelAnimationFrame(raf);raf=0}
   if(!d.on)return;
+  if(isFull()){
+    if(d.dy<-40){showRow();return}                 // vuốt lên: hiện video gợi ý
+    if(d.dy>40){rowOn()?hideRow():exitFull()}      // vuốt xuống: ẩn gợi ý, hoặc thoát toàn màn hình
+    return;
+  }
   const vel=d.dy/Math.max(1,performance.now()-d.t);W.style.transform='';W.style.opacity='';
   if(isMini()){
     if(d.dy<-24){expand();return}                                   // vuốt mini lên: mở lại
@@ -422,7 +434,7 @@ function tEnd(){
 
 // toàn màn hình: nút bấm, hoặc tự vào khi xoay ngang điện thoại
 const landQ=matchMedia('(orientation: landscape) and (max-height: 520px)');
-function exitFull(){W.classList.remove('full');if(document.fullscreenElement||document.webkitFullscreenElement)try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
+function exitFull(){hideRow();W.classList.remove('full');if(document.fullscreenElement||document.webkitFullscreenElement)try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}}
 (landQ.addEventListener?landQ.addEventListener.bind(landQ,'change'):landQ.addListener.bind(landQ))(()=>{if(!isOpen()||isMini())return;landQ.matches?W.classList.add('full'):exitFull()});
 $('#fs').onclick=()=>{
   if(W.classList.contains('full')||document.fullscreenElement||document.webkitFullscreenElement)return exitFull();
@@ -431,6 +443,20 @@ $('#fs').onclick=()=>{
     try{const r=rq.call(vb);if(r&&r.catch)r.catch(()=>W.classList.add('full'))}catch(e){W.classList.add('full')}}else W.classList.add('full');
   try{screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 };
+// ---- gợi ý video khi xem toàn màn hình (giống app YouTube khi xoay ngang) ----
+const isFull=()=>W.classList.contains('full')||!!(document.fullscreenElement||document.webkitFullscreenElement);
+const rowOn=()=>$('#fsr').classList.contains('on');
+function showRow(){
+  if(!isFull()||!upNext.length)return;
+  $('#fsl').innerHTML=upNext.slice(0,20).map(q=>`<button class="fsc" data-v="${esc(q.id)}"><span class="fth"><img loading="lazy" src="${thumb(q.id)}" alt="">${pgBar(q.id)}</span><span class="fst">${esc(q.t||'')}</span></button>`).join('');
+  $('#fsl').scrollLeft=0;$('#ov').classList.remove('show');$('#fsr').classList.add('on');W.classList.add('rowon');track('fullscreen_suggestions');
+}
+function hideRow(){$('#fsr').classList.remove('on');W.classList.remove('rowon')}
+$('#fsbtn').onclick=e=>{e.stopPropagation();showRow()};
+$('#fsl').addEventListener('click',e=>{const b=e.target.closest('.fsc');if(!b)return;e.stopPropagation();hideRow();hideCd();openV(upNext.find(q=>q.id===b.dataset.v))});
+$('#fsh').addEventListener('click',e=>{e.stopPropagation();hideRow()});
+document.addEventListener('fullscreenchange',()=>{if(!isFull())hideRow()});
+document.addEventListener('webkitfullscreenchange',()=>{if(!isFull())hideRow()});
 let toastT=null;
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
 
