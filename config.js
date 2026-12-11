@@ -9,6 +9,7 @@ const FIREBASE_CONFIG={
   projectId: 'tube-cho-be',
   storageBucket: 'tube-cho-be.firebasestorage.app',
   messagingSenderId: '17311591382',
-  appId: '1:17311591382:web:6e9be11118d5cefadfd277'
+  appId: '1:17311591382:web:6e9be11118d5cefadfd277',
+  measurementId: 'G-K5Q310HTD6' // Google Analytics; xoá dòng này nếu không muốn thống kê
 };
 // ====================================================================

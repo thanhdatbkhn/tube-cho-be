@@ -34,14 +34,14 @@ const fbOn=()=>!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.projectId);
 let fb=null,fbUser=null,unsub=null,syncMsg='',authReady=false;
 async function fbInit(){
   if(fb||!fbOn())return fb;
-  let A,Au,F;
+  let A,Au,F,mod;
   try{const base=`https://www.gstatic.com/firebasejs/${FBV}/`; // nguồn chính của Google
-    [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);}
+    [A,Au,F]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);mod=n=>import(base+'firebase-'+n+'.js')}
   catch(e){const base=`https://cdn.jsdelivr.net/npm/firebase@${FBV}/`; // nguồn dự phòng
-    [A,Au,F]=await Promise.all([import(base+'app/+esm'),import(base+'auth/+esm'),import(base+'firestore/+esm')]);}
+    [A,Au,F]=await Promise.all([import(base+'app/+esm'),import(base+'auth/+esm'),import(base+'firestore/+esm')]);mod=n=>import(base+n+'/+esm')}
   const cfg={...FIREBASE_CONFIG};if(onFbHost)cfg.authDomain=location.hostname; // chạy trên Firebase Hosting: đăng nhập kiểu chuyển trang ổn định hơn
   const app=A.initializeApp(cfg);
-  fb={Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};fb.auth.languageCode='vi';
+  fb={app,mod,Au,F,auth:Au.getAuth(app),db:F.getFirestore(app)};fb.auth.languageCode='vi';
   return fb;
 }
 const G={
@@ -60,7 +60,7 @@ const G={
       throw e;
     }
   },
-  async logout(){if(unsub){unsub();unsub=null}if(fb)await fb.Au.signOut(fb.auth)}
+  async logout(){if(unsub){unsub();unsub=null}track('logout');if(an)an.props({signed_in:'no'});if(fb)await fb.Au.signOut(fb.auth)}
 };
 const pack=()=>({v:3,pinH:S.pinH||null,channels:S.channels,extra:S.extra,updated:S.updated||Date.now()});
 const ref=()=>fb.F.doc(fb.db,'users',fbUser.uid);
@@ -97,16 +97,31 @@ async function sendFeedback({type,msg,contact}){
   await fb.F.setDoc(fb.F.doc(fb.db,'feedback',dev+'_'+day),data);
   store.set('fbDay',day);
 }
+// ---- Thống kê (Firebase Analytics / Google Analytics 4) ----
+// App cho trẻ em: tắt Google signals và cá nhân hoá quảng cáo; không gửi email, tên hay nội dung cá nhân.
+let an=null;const anQ=[];
+function track(name,params){try{if(an)an.log(an.inst,name,params||{});else if(anQ.length<60)anQ.push([name,params])}catch(e){}}
+async function initAnalytics(){
+  if(an||!fb||!FIREBASE_CONFIG.measurementId)return;
+  try{
+    const M=await fb.mod('analytics');if(!(await M.isSupported()))return;
+    const inst=M.initializeAnalytics(fb.app,{config:{allow_google_signals:false,allow_ad_personalization_signals:false}});
+    an={inst,log:M.logEvent,props:p=>M.setUserProperties(inst,p)};
+    an.props({display_mode:isStandalone()?'standalone':'browser',platform:isIOS?'ios':isAndroid?'android':'other',signed_in:fbUser?'yes':'no',channel_count:String(S.channels.length)});
+    anQ.splice(0).forEach(([n,p])=>track(n,p));
+  }catch(e){}
+}
 async function startAuth(){
   if(!fbOn())return;
   try{
-    await fbInit();
+    await fbInit();initAnalytics();
     if(onFbHost)await fb.Au.getRedirectResult(fb.auth).catch(e=>{syncMsg='Đăng nhập lỗi: '+(e.code||e.message)});
     fb.Au.onAuthStateChanged(fb.auth,async u=>{
       fbUser=u;authReady=true;
       if(!u){if(unsub){unsub();unsub=null}refreshMini();return}
       await sync();render();
-      if(store.get('pendingLogin',0)){store.set('pendingLogin',0);S.pinH?askPin():setPin()} // vừa đăng nhập: mở phần bố mẹ (vẫn cần PIN)
+      if(an)an.props({signed_in:'yes'});
+      if(store.get('pendingLogin',0)){store.set('pendingLogin',0);track('login',{method:'google'});S.pinH?askPin():setPin()} // vừa đăng nhập: mở phần bố mẹ (vẫn cần PIN)
       else if(!$('#sheet').classList.contains('hide')&&$('#acct'))refreshMini();
       else if(!$('#sheet').classList.contains('hide')&&typeof ptab!=='undefined'&&ptab==='acc')settings();
     });
@@ -236,13 +251,13 @@ async function render(force){
   m.innerHTML=(c?`<div class="chhead">${avatar(c,64)}<div><b>${esc(c.name)}</b><span class="sub">${feed.length} video</span></div></div>`:'')+
     (feed.length?`<div class="feed">${feed.map(card).join('')}</div>`:'<div class="empty">Chưa có video (hoặc ID kênh sai).</div>');
 }
-$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.c;scrollTo(0,0);render()});
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;filter=b.dataset.c;track('select_channel',{channel_id:filter==='all'?'all':filter,channel_name:filter==='all'?'Tất cả':chOf(filter).name});scrollTo(0,0);render()});
 $('#main').addEventListener('click',e=>{const o=e.target.closest('[data-open]');if(o){filter=o.dataset.open;tab='home';scrollTo(0,0);render();return}
   const b=e.target.closest('.card[data-v]');if(b)openV(feed.find(x=>x.id===b.dataset.v))});
 $('#tHome').onclick=()=>{if(tab==='home'){filter='all';scrollTo({top:0,behavior:'smooth'})}tab='home';render()};
 $('#tCh').onclick=()=>{tab='ch';render()};
 $('#reload').onclick=()=>{shSeed=(Math.random()*2**32)>>>0;render(true)};
-$('#shuf').onclick=()=>{shSeed=(Math.random()*2**32)>>>0;if(filter!=='all'){filter='all'}tab='home';scrollTo(0,0);render()};
+$('#shuf').onclick=()=>{track('shuffle');shSeed=(Math.random()*2**32)>>>0;if(filter!=='all'){filter='all'}tab='home';scrollTo(0,0);render()};
 
 // ---- trang xem (giống app YouTube): mini player, chạm đúp tua, tự phát tiếp, xem tiếp, vuốt, xoay ----
 const W=$('#watch'),vb=$('#vbox');
@@ -261,7 +276,7 @@ const isMini=()=>W.classList.contains('mini'),isOpen=()=>!W.classList.contains('
 function expand(){W.classList.remove('mini');document.body.classList.remove('mini');document.body.style.overflow='hidden';W.scrollTop=0;
   if(!(history.state&&history.state.bx))try{history.pushState({bx:1},'')}catch(e){}
   if(landQ.matches)W.classList.add('full');showOv()}
-function minimize(){if(!isOpen()||isMini())return;exitFull();W.classList.add('mini');document.body.classList.add('mini');document.body.style.overflow='';$('#ov').classList.remove('show');hideCd();saveProg()}
+function minimize(){if(!isOpen()||isMini())return;track('mini_player');exitFull();W.classList.add('mini');document.body.classList.add('mini');document.body.style.overflow='';$('#ov').classList.remove('show');hideCd();saveProg()}
 function minimizeUI(){if(history.state&&history.state.bx)history.back();else minimize()} // nút quay lại của Android cũng thu nhỏ
 function closeW(){saveProg();try{player.pauseVideo()}catch(e){}clearInterval(tick);hideCd();W.classList.add('hide');W.classList.remove('mini','full');document.body.classList.remove('mini');document.body.style.overflow=''}
 addEventListener('popstate',()=>{if(isOpen()&&!isMini()){if(W.classList.contains('full')){exitFull();try{history.pushState({bx:1},'')}catch(e){}return}minimize()}});
@@ -281,6 +296,7 @@ async function openV(x){
     events:{onStateChange:onState,onError:()=>step(1)}})}
   else player.loadVideoById({videoId:x.id,startSeconds:start});
   if(start)toast('Xem tiếp từ '+fmt(start));
+  track('video_start',{video_id:x.id,channel_id:c.id,channel_name:c.name,resume:start?1:0});
   clearInterval(tick);tick=setInterval(upd,500);
 }
 function step(d){const i=queue.findIndex(q=>q.id===nowV?.id);if(queue.length)openV(queue[(i+d+queue.length)%queue.length])}
@@ -291,7 +307,7 @@ function onState(e){
   const st=e.data;$('#ppi').innerHTML=$('#mppi').innerHTML=st===1?PAUSE:PLAY;
   if(st===1){hideCd();const d=player.getVideoData&&player.getVideoData();if(d&&d.title&&!nowV.t){nowV.t=d.title;$('#wt').textContent=$('#mt').textContent=d.title}scheduleHide()}
   if(st===2){saveProg();if(!isMini())showOv(true)}
-  if(st===0){saveProg();isMini()?step(1):startCd()}
+  if(st===0){track('video_complete',{video_id:nowV.id,channel_id:nowV.c||''});saveProg();isMini()?step(1):startCd()}
 }
 // đếm ngược tự phát video tiếp
 let cdT=null;
@@ -329,6 +345,7 @@ function onTap(e){
   if(side)tapT=setTimeout(single,280);else single();
 }
 function seekBy(side){
+  if(!(seekSide===side&&Date.now()<seekUntil))track('double_tap_seek',{direction:side>0?'forward':'back'});
   if(!player||!player.getCurrentTime)return;const d=player.getDuration()||0,t=player.getCurrentTime()||0;
   player.seekTo(Math.min(Math.max(0,t+10*side),Math.max(0,d-1)),true);
   seekSum=side===seekSide&&Date.now()<seekUntil?seekSum+10:10;seekSide=side;seekUntil=Date.now()+700;
@@ -364,5 +381,6 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 document.addEventListener('DOMContentLoaded',async()=>{
   await cfgP;applyDefaults();
   render();
+  track('app_open',{display_mode:isStandalone()?'standalone':'browser'});
   startAuth();
 });

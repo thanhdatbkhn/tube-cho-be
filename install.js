@@ -79,6 +79,7 @@ function guideHTML(welcome){
     `<div class="gfoot">${g.install?'<button class="btn wide" id="inow">Cài đặt ngay</button>':''}<button class="btn ghost wide" id="glater">${g.done?'Đóng':welcome?'Để sau':'Đóng'}</button></div>`;
 }
 function openGuide(welcome){
+  if(welcome!==true)track('install_guide');
   sheet.classList.remove('hide');panel.scrollTop=0;
   panel.innerHTML=guideHTML(welcome===true);
   const done=()=>{store.set('welcomed',1);close()};
@@ -86,7 +87,7 @@ function openGuide(welcome){
   const n=$('#inow');if(n)n.onclick=installNow;
   const c=$('#icopy');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]);$('#icm').textContent='Đã sao chép link'}catch(e){$('#icm').textContent='Bấm giữ vào link ở trên để sao chép'}};
 }
-async function installNow(){if(!bip)return openGuide();bip.prompt();try{const r=await bip.userChoice;if(r.outcome==='accepted'){bip=null;hideBar();close()}}catch(e){}}
+async function installNow(){if(!bip)return openGuide();bip.prompt();try{const r=await bip.userChoice;track('install_prompt',{outcome:r.outcome});if(r.outcome==='accepted'){bip=null;hideBar();close()}}catch(e){}}
 const ibar=$('#ibar');
 function hideBar(){ibar.classList.add('hide');document.body.classList.remove('hasbar')}
 function maybeBar(){
@@ -97,11 +98,11 @@ function maybeBar(){
   ibar.classList.remove('hide');document.body.classList.add('hasbar');
 }
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;maybeBar()});
-addEventListener('appinstalled',()=>{store.set('installed',1);bip=null;hideBar()});
+addEventListener('appinstalled',()=>{track('app_installed');store.set('installed',1);bip=null;hideBar()});
 $('#ibtn').onclick=()=>bip&&!inApp?installNow():openGuide();
 $('#ix').onclick=()=>{store.set('ibarOff',Date.now());hideBar()};
 // lần đầu mở trên trình duyệt: tự hiện màn chào mừng + hướng dẫn; đóng rồi thì chỉ nhắc bằng thanh nhỏ
 setTimeout(()=>{
-  if(!isStandalone()&&!store.get('installed',0)&&!store.get('welcomed',0)&&(isIOS||isAndroid||inApp||bip)&&sheet.classList.contains('hide')){store.set('welcomed',1);openGuide(true)}
+  if(!isStandalone()&&!store.get('installed',0)&&!store.get('welcomed',0)&&(isIOS||isAndroid||inApp||bip)&&sheet.classList.contains('hide')){store.set('welcomed',1);openGuide(true);track('welcome_guide',{platform:isIOS?'ios':isAndroid?'android':'other',in_app:inApp?1:0})}
   else maybeBar();
 },700);

@@ -40,7 +40,7 @@ function askPin(){
   sheet.classList.remove('hide');
   panel.innerHTML=`<h2>Dành cho bố mẹ</h2><p>Nhập mã PIN</p>${pinBoxes()}<div class="msg" id="m"></div>${miniBlock()}`;
   wireMini();
-  wirePin(async(v,reset)=>{if(await checkPin(v))settings();else{$('#m').textContent='Sai mã PIN';reset()}});
+  wirePin(async(v,reset)=>{if(await checkPin(v)){track('parent_open');settings()}else{$('#m').textContent='Sai mã PIN';reset()}});
 }
 function accountHTML(){
   if(!G.cid())return `<p>Chưa cấu hình FIREBASE_CONFIG trong code. Cài đặt chỉ lưu trên máy này.</p>`;
@@ -60,6 +60,7 @@ const allCh=()=>{const seen=new Set(),out=[];
   for(const c of [...S.extra,...S.channels])if(!seen.has(c.id)){seen.add(c.id);out.push({...c,group:'Đã thêm thủ công'})}
   return out};
 function allow(c){ // bật 1 kênh; kênh ngoài danh mục thì nhớ vào "extra" để còn hiện trong danh sách khi bỏ tích
+  track('add_channel',{channel_id:c.id,channel_name:c.name});
   if(!CFG.channels.some(x=>x.id===c.id)&&!S.extra.some(x=>x.id===c.id))S.extra.push({id:c.id,name:c.name,img:c.img||''});
   if(!S.channels.some(x=>x.id===c.id))S.channels.push({id:c.id,name:c.name,img:c.img||''});
   save();
@@ -108,7 +109,7 @@ function wireFb(){
     if(msg.length<5){m.textContent='Bạn viết thêm một chút nhé (ít nhất 5 ký tự).';return}
     if(ct&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ct)){m.textContent='Email liên hệ chưa đúng.';return}
     const b=$('#fbsend');b.disabled=true;m.textContent='Đang gửi…';
-    try{await sendFeedback({type:fbType,msg,contact:ct});fbDraft='';store.set('fbDraft','');settings()}
+    try{await sendFeedback({type:fbType,msg,contact:ct});track('feedback_send',{type:fbType});fbDraft='';store.set('fbDraft','');settings()}
     catch(e){b.disabled=false;
       m.textContent=e.code==='permission-denied'?'Chưa gửi được: máy này đã gửi góp ý hôm nay, hoặc Firestore Rules chưa được cập nhật.':'Chưa gửi được: '+(e.code||e.message)}
   };
@@ -121,7 +122,7 @@ function settings(){
   panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ptab=b.dataset.tab;store.set('ptab',ptab);settings();panel.scrollTop=0});
   $('#done').onclick=close;
   if(ptab==='ch'){
-    panel.querySelectorAll('[data-ck]').forEach(cb=>cb.onchange=()=>{setAllowed(new Set([...panel.querySelectorAll('[data-ck]:checked')].map(x=>x.dataset.ck)));
+    panel.querySelectorAll('[data-ck]').forEach(cb=>cb.onchange=()=>{track('channel_toggle',{channel_id:cb.dataset.ck,enabled:cb.checked?1:0});setAllowed(new Set([...panel.querySelectorAll('[data-ck]:checked')].map(x=>x.dataset.ck)));
       const p=panel.querySelector('.ptb>p');if(p)p.textContent=`Tích chọn kênh bé được xem. Đang bật ${S.channels.length}/${allCh().length} kênh.`});
     panel.querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{const id=b.dataset.rm;S.extra=S.extra.filter(x=>x.id!==id);S.channels=S.channels.filter(x=>x.id!==id);delete cache[id];store.set('cache',cache);save();settings()});
   }
@@ -160,7 +161,7 @@ function searchHTML(){
   <div class="msg" id="sm">${esc(sMsg)}</div><ul class="list" id="sres">${sorted().map(resHTML).join('')}</ul>`;
 }
 async function doSearch(){
-  const q=$('#sq').value.trim();if(!q)return;sQ=q;$('#sm').textContent='Đang tìm…';
+  const q=$('#sq').value.trim();if(!q)return;track('search',{search_term:q.slice(0,100)});sQ=q;$('#sm').textContent='Đang tìm…';
   try{
     const j=await api('search?part=snippet&type=channel&maxResults=50&safeSearch=strict&relevanceLanguage=vi&q='+encodeURIComponent(q));
     const ids=(j.items||[]).map(i=>i.id?.channelId||i.snippet?.channelId).filter(Boolean);
