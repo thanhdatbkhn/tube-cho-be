@@ -273,19 +273,48 @@ function saveProg(){
   document.querySelectorAll(`.card[data-v="${CSS.escape(nowV.id)}"] .th`).forEach(th=>{th.querySelector('.pg')?.remove();th.insertAdjacentHTML('beforeend',pgBar(nowV.id))});
 }
 const isMini=()=>W.classList.contains('mini'),isOpen=()=>!W.classList.contains('hide');
-function expand(){W.classList.remove('mini');document.body.classList.remove('mini');document.body.style.overflow='hidden';W.scrollTop=0;
+// khoá cuộn trang bên dưới khi đang xem (iOS bỏ qua overflow:hidden trên body nên phải ghim body lại)
+let lockY=0;
+function lockScroll(){const b=document.body;if(b.classList.contains('locked'))return;lockY=scrollY;b.style.top=-lockY+'px';b.classList.add('locked')}
+function unlockScroll(){const b=document.body;if(!b.classList.contains('locked'))return;b.classList.remove('locked');b.style.top='';scrollTo(0,lockY)}
+// animation bằng Web Animations API (chạy trên GPU, mượt hơn transition)
+const EASE='cubic-bezier(.2,.8,.2,1)',reduceMo=matchMedia('(prefers-reduced-motion: reduce)');
+function anim(frames,ms,ease){if(reduceMo.matches||!W.animate)return Promise.resolve();try{const a=W.animate(frames,{duration:ms,easing:ease||EASE});return a.finished.catch(()=>{})}catch(e){return Promise.resolve()}}
+const ty=v=>`translate3d(0,${v},0)`;
+function expand(how){
+  const fromMini=isMini();
+  W.classList.remove('mini');document.body.classList.remove('mini');lockScroll();W.scrollTop=0;
   if(!(history.state&&history.state.bx))try{history.pushState({bx:1},'')}catch(e){}
-  if(landQ.matches)W.classList.add('full');showOv()}
-function minimize(){if(!isOpen()||isMini())return;track('mini_player');exitFull();W.classList.add('mini');document.body.classList.add('mini');document.body.style.overflow='';$('#ov').classList.remove('show');hideCd();saveProg()}
-function minimizeUI(){if(history.state&&history.state.bx)history.back();else minimize()} // nút quay lại của Android cũng thu nhỏ
-function closeW(){saveProg();try{player.pauseVideo()}catch(e){}clearInterval(tick);hideCd();W.classList.add('hide');W.classList.remove('mini','full');document.body.classList.remove('mini');document.body.style.overflow=''}
-addEventListener('popstate',()=>{if(isOpen()&&!isMini()){if(W.classList.contains('full')){exitFull();try{history.pushState({bx:1},'')}catch(e){}return}minimize()}});
+  if(landQ.matches)W.classList.add('full');showOv();
+  if(how==='open')anim([{transform:ty('100%')},{transform:'none'}],320);           // mở video: trượt lên từ dưới
+  else if(fromMini)anim([{transform:ty('45%'),opacity:.4},{transform:'none',opacity:1}],280); // mở lại từ mini player
+}
+function minimize(){if(!isOpen()||isMini())return;track('mini_player');exitFull();W.classList.add('mini');document.body.classList.add('mini');unlockScroll();$('#ov').classList.remove('show');hideCd();saveProg()}
+let skipPop=false,busy=false;
+// thu nhỏ có animation: video trượt xuống rồi hiện mini player
+async function goMini(fromDy,popped){
+  if(busy||!isOpen()||isMini())return;busy=true;
+  if(!popped&&history.state&&history.state.bx){skipPop=true;try{history.back()}catch(e){skipPop=false}}
+  await anim([{transform:ty((fromDy||0)+'px'),opacity:1},{transform:ty('72%'),opacity:.15}],220,'cubic-bezier(.4,0,1,1)');
+  minimize();busy=false;
+  anim([{transform:ty('28px'),opacity:0},{transform:'none',opacity:1}],220);
+}
+const minimizeUI=()=>goMini(0); // nút ˅ và nút quay lại của Android đều thu nhỏ
+async function closeW(fromDy){
+  saveProg();try{player.pauseVideo()}catch(e){}clearInterval(tick);hideCd();
+  if(isMini())await anim([{transform:ty((fromDy||0)+'px'),opacity:Math.max(.2,1-(fromDy||0)/100)},{transform:ty('110%'),opacity:0}],200,'ease-in');
+  W.classList.add('hide');W.classList.remove('mini','full');document.body.classList.remove('mini');unlockScroll();
+}
+addEventListener('popstate',()=>{
+  if(skipPop){skipPop=false;return}
+  if(isOpen()&&!isMini()){if(W.classList.contains('full')){exitFull();try{history.pushState({bx:1},'')}catch(e){}return}goMini(0,true)}
+});
 
 async function openV(x){
   if(!x)return;if(nowV&&player)saveProg();nowV=x;const c=chOf(x.c);
   try{queue=await vidsOf(c)}catch(e){queue=[x]}
   const i=queue.findIndex(q=>q.id===x.id),nxt=i<0?queue:queue.slice(i+1).concat(queue.slice(0,i));
-  W.classList.remove('hide');expand();
+  const wasHidden=!isOpen();W.classList.remove('hide');expand(wasHidden?'open':'');
   $('#wt').textContent=x.t||'';$('#wm').textContent=x.d?ago(x.d):'';$('#mt').textContent=x.t||'';$('#mc').textContent=c.name||'';
   $('#wch').innerHTML=avatar(c,40)+`<span>${esc(c.name)}</span>`;
   $('#up').innerHTML=`<div class="feed">${nxt.filter(q=>q.id!==x.id).slice(0,30).map(card).join('')}</div>`;
@@ -328,7 +357,7 @@ $('#seek').addEventListener('change',()=>{const d=player.getDuration()||0;player
 const toggle=()=>{if(!player||!player.getPlayerState)return;const s=player.getPlayerState();if(s===1)player.pauseVideo();else{if(s===0)player.seekTo(0,true);player.playVideo()}};
 $('#pp').onclick=()=>{toggle();scheduleHide()};
 $('#mpp').onclick=e=>{e.stopPropagation();toggle()};
-$('#mx').onclick=e=>{e.stopPropagation();closeW()};
+$('#mx').onclick=e=>{e.stopPropagation();closeW(0)};
 $('#next').onclick=()=>step(1);$('#prev').onclick=()=>{player&&player.getCurrentTime&&player.getCurrentTime()>5?player.seekTo(0,true):step(-1)};
 $('#up').addEventListener('click',e=>{const b=e.target.closest('.card[data-v]');if(b)openV(queue.find(q=>q.id===b.dataset.v))});
 $('#back').onclick=e=>{e.stopPropagation();if(W.classList.contains('full')){exitFull();return}minimizeUI()};
@@ -355,14 +384,41 @@ function seekBy(side){
 $('#shield').addEventListener('click',onTap);
 $('#ov').addEventListener('click',e=>{if(e.target.id==='ov'||e.target.classList.contains('mid'))onTap(e)});
 
-// vuốt video xuống: thu nhỏ; vuốt mini player xuống: đóng
-let sy=null,dy=0,sx=0;
-function tStart(e){if(e.target.closest('input,button:not(.mbar)'))return;sy=e.touches[0].clientY;sx=e.touches[0].clientX;dy=0}
-function tMove(e){if(sy===null)return;dy=e.touches[0].clientY-sy;const dx=e.touches[0].clientX-sx;if(Math.abs(dx)>Math.abs(dy)&&!isMini()){sy=null;return}
-  if(dy>0&&!W.classList.contains('full')){W.style.transition='none';W.style.transform=`translateY(${isMini()?dy:dy*.9}px)`;W.style.opacity=isMini()?Math.max(.3,1-dy/120):1}}
-function tEnd(){if(sy===null)return;sy=null;W.style.transition='';W.style.transform='';W.style.opacity='';
-  if(dy>(isMini()?40:90)){isMini()?closeW():minimizeUI()}}
-[vb,$('#mbar')].forEach(el=>{el.addEventListener('touchstart',tStart,{passive:true});el.addEventListener('touchmove',tMove,{passive:true});el.addEventListener('touchend',tEnd)});
+// vuốt video xuống: thu nhỏ; vuốt mini player xuống: đóng, vuốt lên: mở lại.
+// Bám theo ngón tay từng khung hình (requestAnimationFrame) và chặn cuộn trang khi đang kéo.
+let drag=null,raf=0;
+function tStart(e){
+  if(busy||W.classList.contains('full')||e.touches.length>1)return;
+  if(e.target.closest('input')||(!isMini()&&e.target.closest('button')))return;
+  const t=e.touches[0];drag={x:t.clientX,y:t.clientY,dy:0,on:false,t:performance.now()};
+}
+function paint(){raf=0;if(!drag||!drag.on)return;const d=drag.dy,mini=isMini();
+  const v=mini?Math.max(0,d):d;W.style.transform=ty(v+'px');
+  W.style.opacity=mini?String(Math.max(.2,1-Math.max(0,d)/100)):String(Math.max(.4,1-d/(innerHeight*1.1)));}
+function tMove(e){
+  if(!drag)return;const t=e.touches[0],dx=t.clientX-drag.x,dy=t.clientY-drag.y;
+  if(!drag.on){
+    if(Math.abs(dx)<6&&Math.abs(dy)<6)return;
+    if(Math.abs(dx)>Math.abs(dy)||(dy<0&&!isMini())){drag=null;return} // kéo ngang hoặc kéo lên ở video lớn: bỏ qua
+    drag.on=true;clearTimeout(tapT);tapT=null;$('#ov').classList.remove('show');
+  }
+  if(e.cancelable)e.preventDefault(); // chặn trang bên ngoài cuộn theo
+  drag.dy=isMini()?dy:Math.max(0,dy);
+  if(!raf)raf=requestAnimationFrame(paint);
+}
+function tEnd(){
+  if(!drag)return;const d=drag;drag=null;if(raf){cancelAnimationFrame(raf);raf=0}
+  if(!d.on)return;
+  const vel=d.dy/Math.max(1,performance.now()-d.t);W.style.transform='';W.style.opacity='';
+  if(isMini()){
+    if(d.dy<-24){expand();return}                                   // vuốt mini lên: mở lại
+    if(d.dy>36||vel>.5){closeW(d.dy);return}                         // vuốt mini xuống: đóng
+    anim([{transform:ty(Math.max(0,d.dy)+'px')},{transform:'none'}],180);return;
+  }
+  if(d.dy>innerHeight*.18||(d.dy>30&&vel>.55))goMini(d.dy);         // kéo đủ xa hoặc vuốt nhanh: thu nhỏ
+  else anim([{transform:ty(d.dy+'px'),opacity:Math.max(.4,1-d.dy/(innerHeight*1.1))},{transform:'none',opacity:1}],240); // chưa đủ: bật về chỗ cũ
+}
+[vb,$('#mbar')].forEach(el=>{el.addEventListener('touchstart',tStart,{passive:true});el.addEventListener('touchmove',tMove,{passive:false});el.addEventListener('touchend',tEnd);el.addEventListener('touchcancel',tEnd)});
 
 // toàn màn hình: nút bấm, hoặc tự vào khi xoay ngang điện thoại
 const landQ=matchMedia('(orientation: landscape) and (max-height: 520px)');
