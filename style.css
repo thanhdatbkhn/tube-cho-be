@@ -140,3 +140,24 @@ body.mini .ibar{bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 72px)}
 /* thông báo nhỏ */
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translate(-50%,-10px);z-index:30;background:rgba(20,20,20,.88);color:#fff;font-size:13px;padding:8px 14px;border-radius:20px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 .toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* màn chào mừng & hướng dẫn thêm vào màn hình chính */
+.ghero{text-align:center;padding:6px 4px 4px}
+.ghero img{border-radius:18px;box-shadow:0 6px 18px rgba(255,106,60,.35)}
+.ghero h2{font-size:22px;margin:12px 0 6px}.ghero p{margin:0 auto;max-width:420px;color:var(--mut);font-size:15px}
+.gst{list-style:none;padding:0;margin:18px 0 8px}
+.gst li{display:flex;gap:14px;padding:12px 0;border-top:1px solid var(--line)}
+.gst .n{flex:none;width:32px;height:32px;border-radius:50%;background:#ff6a3c;color:#fff;font-weight:700;display:grid;place-items:center;font-size:15px}
+.gst p{margin:4px 0 0;font-size:16px;line-height:1.45;color:var(--ink)}
+.mk{margin-top:10px}
+.mock{display:inline-flex;align-items:center;gap:10px;padding:9px 14px;border-radius:12px;background:var(--chip);font-size:15px;font-weight:500}
+.mock .ic{width:24px;height:24px;vertical-align:middle}
+.mock .blue,.mock .blue .ic{color:#0a84ff}.mock .mut{color:var(--mut);font-weight:400}
+.mock.cell{display:flex;justify-content:space-between;width:min(100%,290px);background:light-dark(#fff,#2c2c2e);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.mock.tbar{display:flex;justify-content:space-between;gap:12px;width:min(100%,310px);background:light-dark(#f7f7f7,#2c2c2e);border:1px solid var(--line);font-size:14px}
+.mock.tbar .blue{font-weight:700}
+.mock.round{width:46px;height:46px;padding:0;justify-content:center;border-radius:50%}
+.mapp{display:inline-flex;flex-direction:column;align-items:center;gap:4px}.mapp img{width:58px;height:58px;border-radius:14px}.mapp small{font-size:12px;color:var(--ink)}
+.gnote{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff4ec,#2a1d17);font-size:14px;line-height:1.45}
+.gfoot{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.btn.wide{width:100%;min-height:48px;font-size:16px}
