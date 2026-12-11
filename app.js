@@ -107,7 +107,7 @@ async function initAnalytics(){
     const M=await fb.mod('analytics');if(!(await M.isSupported()))return;
     const inst=M.initializeAnalytics(fb.app,{config:{allow_google_signals:false,allow_ad_personalization_signals:false}});
     an={inst,log:M.logEvent,props:p=>M.setUserProperties(inst,p)};
-    an.props({display_mode:isStandalone()?'standalone':'browser',platform:isIOS?'ios':isAndroid?'android':'other',signed_in:fbUser?'yes':'no',channel_count:String(S.channels.length)});
+    an.props({display_mode:isStandalone()?'standalone':'browser',platform:isIOS?'ios':isAndroid?'android':'other',signed_in:fbUser?'yes':'no',app_version:typeof APP_VERSION==='string'?APP_VERSION:'',channel_count:String(S.channels.length)});
     anQ.splice(0).forEach(([n,p])=>track(n,p));
   }catch(e){}
 }

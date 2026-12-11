@@ -118,7 +118,7 @@ const tabs=()=>TABS.filter(t=>t[0]!=='fb'||G.tok()); // Góp ý chỉ hiện khi
 function settings(){
   if(!tabs().some(t=>t[0]===ptab))ptab='ch';
   panel.innerHTML=`<div class="ptop"><div class="seg">${tabs().map(([k,l])=>`<button data-tab="${k}" class="${k===ptab?'on':''}">${l}</button>`).join('')}</div><button class="ib" id="done" aria-label="Đóng"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-  <div class="ptb">${ptab==='ch'?chTabHTML():ptab==='add'?addTabHTML():ptab==='fb'?fbTabHTML():`<h3>Đồng bộ Google</h3>${accountHTML()}<h3>Khác</h3><div class="row"><button class="btn ghost" id="ginst">Cài lên màn hình chính</button><button class="btn ghost" id="cpin">Đổi PIN</button><button class="btn ghost" id="refresh">Làm mới video</button></div>`}</div>`;
+  <div class="ptb">${ptab==='ch'?chTabHTML():ptab==='add'?addTabHTML():ptab==='fb'?fbTabHTML():`<h3>Đồng bộ Google</h3>${accountHTML()}<h3>Khác</h3><div class="row"><button class="btn ghost" id="ginst">Cài lên màn hình chính</button><button class="btn ghost" id="cpin">Đổi PIN</button><button class="btn ghost" id="refresh">Làm mới video</button></div><p class="ver">Tube Cho Bé · Phiên bản ${esc(typeof APP_VERSION==='string'?APP_VERSION:'không rõ')}</p>`}</div>`;
   panel.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{ptab=b.dataset.tab;store.set('ptab',ptab);settings();panel.scrollTop=0});
   $('#done').onclick=close;
   if(ptab==='ch'){

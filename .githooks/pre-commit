@@ -1,0 +1,9 @@
+#!/bin/sh
+# Tự cập nhật version.js mỗi lần commit, theo giờ máy: yyyymmdd.(số giây trong ngày)
+d=$(date +%Y%m%d)
+h=$(date +%H); h=${h#0}
+m=$(date +%M); m=${m#0}
+s=$(date +%S); s=${s#0}
+sec=$((h*3600 + m*60 + s))
+printf "// Phiên bản app: yyyymmdd.(số giây trong ngày). Tự cập nhật mỗi lần git commit (.githooks/pre-commit).\nconst APP_VERSION='%s.%s';\n" "$d" "$sec" > version.js
+git add version.js

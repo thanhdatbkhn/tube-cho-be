@@ -161,3 +161,5 @@ body.mini .ibar{bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 72px)}
 .gnote{margin-top:14px;padding:12px 14px;border-radius:12px;background:light-dark(#fff4ec,#2a1d17);font-size:14px;line-height:1.45}
 .gfoot{display:flex;flex-direction:column;gap:10px;margin-top:18px}
 .btn.wide{width:100%;min-height:48px;font-size:16px}
+
+.ver{margin-top:28px;text-align:center;color:var(--mut);font-size:12.5px;font-variant-numeric:tabular-nums}

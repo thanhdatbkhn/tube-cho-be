@@ -14,3 +14,7 @@ Không cần build: sửa file nào là có hiệu lực ngay khi tải lên Git
 | `channels.json` | Danh mục kênh có sẵn (`"default": true` = tích sẵn khi cài lần đầu) |
 | `manifest.webmanifest`, `logo/` | Biểu tượng và thông tin cài app |
 | `firestore.rules` | Quy tắc bảo mật, dán vào Firebase → Firestore → Rules |
+
+## Phiên bản
+`version.js` chứa số phiên bản dạng `yyyymmdd.(số giây trong ngày)`, hiện ở **Bố mẹ → Tài khoản**.
+Bật tự cập nhật khi commit (chạy 1 lần sau khi clone): `git config core.hooksPath .githooks`
