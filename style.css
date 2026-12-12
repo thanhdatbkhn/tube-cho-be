@@ -123,7 +123,7 @@ body.locked{position:fixed;left:0;right:0;overflow:hidden}
 #watch.mini{top:auto;bottom:calc(var(--nav) + env(safe-area-inset-bottom));height:64px;overflow:hidden;display:flex;align-items:stretch;z-index:8;border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.12)}
 #watch.mini .pbox{position:relative;width:114px;flex:none;padding-top:0}
 #watch.mini .vbox{max-height:none}
-#watch.mini .ov,#watch.mini .info,#watch.mini .chrow,#watch.mini .side,#watch.mini .wpad,#watch.mini .cd,#watch.mini .skr{display:none}
+#watch.mini .ov,#watch.mini .wscroll,#watch.mini .info,#watch.mini .chrow,#watch.mini .side,#watch.mini .wpad,#watch.mini .cd,#watch.mini .skr{display:none}
 #watch.mini .mbar{display:flex;flex:1;align-items:center;gap:2px;padding-left:12px;cursor:pointer}
 .mtx{flex:1;overflow:hidden}.mtx b{display:block;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mtx small{display:block;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.mini main{padding-bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 84px)}
@@ -180,12 +180,13 @@ body.mini .ibar{bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 72px)}
 }
 /* xem video khi ngang: video bên trái, "Tiếp theo" bên phải */
 @media (min-width:1000px) and (orientation:landscape){
-  #watch:not(.mini):not(.full){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);grid-template-areas:"v s" "i s" "c s" "p s";grid-template-rows:auto auto auto 1fr;column-gap:24px;padding:calc(env(safe-area-inset-top) + 16px) 24px 0;align-items:start}
+  #watch:not(.mini):not(.full){display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,400px);grid-template-areas:"v s" "i s" "c s" "p s";grid-template-rows:auto auto auto minmax(0,1fr);height:100%;overflow:hidden;column-gap:24px;padding:calc(env(safe-area-inset-top) + 16px) 24px 0;align-items:start}
   #watch:not(.mini):not(.full) .pbox{grid-area:v;position:relative;padding-top:0;border-radius:14px;overflow:hidden}
   #watch:not(.mini):not(.full) .vbox{max-height:none}
   #watch:not(.mini):not(.full) .info{grid-area:i;padding:14px 0 4px}
   #watch:not(.mini):not(.full) .chrow{grid-area:c;padding:12px 0}
-  #watch:not(.mini):not(.full) .side{grid-area:s}
+  #watch:not(.mini):not(.full) .side{grid-area:s;align-self:stretch;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+  #watch:not(.mini):not(.full) .wscroll{display:contents}
   #watch:not(.mini):not(.full) .wpad{grid-area:p}
   #watch:not(.mini):not(.full) .mbar{display:none}
   .side .uph{padding:0 0 10px}
@@ -279,3 +280,9 @@ body.mini .ibar{bottom:calc(var(--nav) + env(safe-area-inset-bottom) + 72px)}
 .fsmore img[src=""],.fsmore img:not([src]){display:none}
 #watch.full.ctl .fsmore,.vbox:fullscreen .ov.show~.fsmore{display:flex}
 .fsmore:active{transform:scale(.97)}
+
+/* đang xem: video đứng yên, chỉ phần bên dưới (thông tin + Tiếp theo) cuộn trong khung riêng */
+#watch:not(.mini):not(.full){display:flex;flex-direction:column;overflow:hidden}
+#watch:not(.mini):not(.full) .pbox{flex:none;position:relative}
+.wscroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+@media (min-width:1000px) and (orientation:landscape){#watch:not(.mini):not(.full){display:grid}}

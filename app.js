@@ -286,7 +286,7 @@ const ty=v=>`translate3d(0,${v},0)`;
 function statusBar(dark){document.querySelectorAll('meta[name="theme-color"]').forEach(m=>m.setAttribute('content',dark?'#000000':m.dataset.def))}
 function expand(how){statusBar(true);
   const fromMini=isMini();
-  W.classList.remove('mini');document.body.classList.remove('mini');lockScroll();W.scrollTop=0;
+  W.classList.remove('mini');document.body.classList.remove('mini');lockScroll();$('#wscroll').scrollTop=0;$('.side').scrollTop=0;
   if(!(history.state&&history.state.bx))try{history.pushState({bx:1},'')}catch(e){}
   if(landQ.matches)W.classList.add('full');showOv();
   if(how==='open')anim([{transform:ty('100%')},{transform:'none'}],320);           // mở video: trượt lên từ dưới
@@ -323,7 +323,7 @@ async function openV(x){
   $('#wch').innerHTML=avatar(c,40)+`<span>${esc(c.name)}</span>`;
   upNext=nxt.filter(q=>q.id!==x.id).slice(0,30);hideRow();
   if(upNext[0])$('#fsimg').src=thumb(upNext[0].id);else $('#fsimg').removeAttribute('src');
-  $('#up').innerHTML=`<div class="feed">${upNext.map(card).join('')}</div>`;
+  $('#up').innerHTML=`<div class="feed">${upNext.map(card).join('')}</div>`;$('#wscroll').scrollTop=0;$('.side').scrollTop=0;
   hideCd();showOv();await ytWait;
   const p=prog[x.id],start=p&&!p.done&&p.t>10?Math.max(0,p.t-3):0; // xem tiếp từ chỗ dừng
   if(!player){player=new YT.Player('yt',{videoId:x.id,host:'https://www.youtube-nocookie.com',
